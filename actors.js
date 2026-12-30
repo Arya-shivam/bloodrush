@@ -1,4 +1,4 @@
-import { sites, start, squad as squadSize, players, guard, self, shown } from './arena.js';
+import { sites, start, squad as squadSize, players, breeds, breed, apex as apexId, low, guard, self, shown } from './arena.js';
 import { program } from './gl.js';
 import { roomLight } from './world.js';
 
@@ -15,7 +15,10 @@ const boreX = .55, boreY = -.2, boreZ = 1.56;
 const turretHeight=1.2, turretReach=1.1;
 const stride = 13;
 const capacity=players+1+2+1; // roster, charge, two hunters, turret
-const bossModel=1+squadSize, chargeModel=bossModel+1, hunterModel=chargeModel+1, turretModel=hunterModel+2;
+// Instances are drawn model by model, so visit fighters in that order.
+const kindOf=id=>id<squadSize?0:1+breed(id);
+const order=Array.from({length:players},(_,id)=>id).sort((a,b)=>kindOf(a)-kindOf(b));
+const bossModel=1+breeds, chargeModel=bossModel+1, hunterModel=chargeModel+1, turretModel=hunterModel+2;
 
 // Presentation only. Keep the front cell in the same spot even when solo,
 // and stagger the four rear viruses vertically to clear the Runner's lance.
@@ -909,15 +912,15 @@ export function createActors(gl,gain) {
     count=0;bossInstance=-1;pulse=0;
     instances.fill(0);wounds.fill(0);
     const preview=view.index<0;
-    const human=s[self], bossId=!preview && s[1352]?players-1:-1;
+    const human=s[self], bossId=!preview && s[1352]?apexId:-1;
     // Conservative clip bounds include the extended muzzle and cast shadow.
     const horizontal=hypot(1,view.focal/view.aspect);
-    for (let id=0;id<players;id++) {
+    for (const id of order) {
       const blood=id<squadSize, boss=id===bossId, controlled=!preview && id===human;
       if (blood && id!==0 && s[40]===1) continue;
       const i=start(id);
       let x=s[i], y=boss?2.3:1.55, z=s[i+1], dx=s[i+2], dz=s[i+3];
-      y-=.62*s[1680+id];
+      y-=.62*s[low+id];
       if (preview) {
         const spot=s[0]?germLineup[id-squadSize]:bloodLineup[id];
         if (!spot) continue;
@@ -942,7 +945,7 @@ export function createActors(gl,gain) {
 
       if(boss)bossInstance=count;
       const k=count++*4;
-      instances[blood?0:boss?bossModel:1+id-squadSize]++;
+      instances[boss?bossModel:kindOf(id)]++;
       const t=alive?0:min(1,(time-fallAt[id])/(reduced?.15:.53));
       const fall=t*t*(3-2*t);
       const phase=(reduced?0:time)+id*1.872;

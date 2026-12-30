@@ -1,6 +1,6 @@
 // Room play. The host's browser runs the match; guests predict themselves and
 // draw everyone else slightly in the past. Nothing here touches the page.
-import {start,squad,players,impacts,impactCount,impactSlots,hit,deaths,wait,guard,self,tickCount,shown,pings,humans,inputs,owners,contexts,contextSize} from './arena.js';
+import {start,squad,players,low,virusHealth,impacts,impactCount,impactSlots,hit,deaths,wait,guard,self,tickCount,shown,pings,humans,inputs,owners,contexts,contextSize} from './arena.js';
 
 const step=1/60,batch=3; // simulation steps per message, so 20 messages a second
 const repeat=9;          // each message resends this many steps, in case one is lost
@@ -140,7 +140,7 @@ export function createHost({sim,ptr,words,s,send}){
     for(const k of plain)w.f32(s[k]);
     for(let n=0;n<players;n++)for(const [f,scale] of fields)w.i16(s[start(n)+f]*scale);
     for(const [base,scale] of tallies)for(let n=0;n<players;n++)w.i16(s[base+n]*scale);
-    for(let n=0;n<squad;n++)w.i16(s[58+n]);
+    for(let n=0;n<squad;n++)w.i16(s[virusHealth+n]);
     for(const list of [props.hunts,props.turrets,props.airs]){
       w.u8(list.length);
       for(const p of list){w.u8(p.seat);for(const v of p.data)w.f32(v);}
@@ -188,7 +188,7 @@ export function createGuest({sim,ptr,words,s,send}){
       s[start(n)+f]=v;
     });
     for(const [base,scale] of tallies)for(let n=0;n<players;n++)s[base+n]=r.i16()/scale;
-    for(let n=0;n<squad;n++)s[58+n]=r.i16();
+    for(let n=0;n<squad;n++)s[virusHealth+n]=r.i16();
     const props={};
     for(const [name,size] of [['hunts',14],['turrets',4],['airs',4]])
       props[name]=Array.from({length:r.u8()},()=>({seat:r.u8(),data:Array.from({length:size},r.f32)}));
@@ -207,7 +207,7 @@ export function createGuest({sim,ptr,words,s,send}){
     if(ack)ping=at-stamp&0xffff;
     for(const f of own)s[mine+f]=r.f32();
     for(const k of block)s[k]=r.f32();
-    s[1680+me]=s[1350];
+    s[low+me]=s[1350];
     present(s,props,me);
     while(pending.length && pending[0].seq<=ack)pending.shift();
     history.push({tick,poses});

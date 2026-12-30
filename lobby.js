@@ -28,7 +28,7 @@ export function createLobby({begin,end,binary,joined,left,gun}){
   }
   function me(){return roster.find(p=>p.id===mine);}
   function room(side){return roster.filter(p=>p.side===side).length<squad;}
-  // Seats 0 to 4 are Blood and 5 to 9 are Germs; bots keep the rest.
+  // The first squad of seats is Blood and the second Germs; bots keep the rest.
   function arrange(){
     const taken=[0,squad];
     for(const p of roster)p.seat=taken[p.side]++;
@@ -63,7 +63,7 @@ export function createLobby({begin,end,binary,joined,left,gun}){
     const p={id,name:clean(name),side,seat:0,gun:whole(weapon,weapons.length)};
     if(live){
       const used=roster.map(q=>q.seat),first=side*squad;
-      p.seat=[0,1,2,3,4].map(k=>first+k).find(n=>!used.includes(n));
+      p.seat=Array.from({length:squad},(_,k)=>first+k).find(n=>!used.includes(n));
     }
     roster.push(p);
     if(!live)arrange();

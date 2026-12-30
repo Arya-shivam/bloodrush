@@ -1,4 +1,5 @@
-import {start,solid,self,room} from './arena.js';
+import {start,self,room,low} from './arena.js';
+import {shoulder} from './aim.js';
 import {createWorld} from './world.js';
 import {createActors} from './actors.js';
 import {createRifle} from './rifle.js';
@@ -8,7 +9,7 @@ import {createPost} from './post.js';
 import {createWarzone} from './warzone.js';
 
 function camera(s,v){
-  const {index,first,aspect,ads,time,reduced,vp}=v;
+  const {index,first,aspect,ads,time,reduced,vp,look}=v;
   const i=start(index);
   let dx=0,dz=1,pitch=0,roll=0;
   if(index<0){
@@ -18,25 +19,17 @@ function camera(s,v){
     v.x=38-7.35*side;v.y=(aspect<.8?1.75:1.37)+.045*Math.sin(t*.7);v.z=34-29.1*side;
   }else{
     dx=s[i+2];dz=s[i+3];pitch=s[i+12];
+    // The shoulder view follows the player's look; the fighter turns to match.
+    if(look && !first){dx=Math.sin(look.yaw);dz=Math.cos(look.yaw);pitch=look.pitch;}
     pitch+=v.fx.pitch;
     const speed=Math.hypot(s[i+9],s[i+10]);
     const sway=reduced?0:1-ads;
     const human=index===s[self];
-    roll=sway*(s[i+9]*dz-s[i+10]*dx)*.005+v.fx.roll;
-    v.x=s[i];v.z=s[i+1];v.y=1.55-.62*s[1680+index]+.006*speed*Math.sin(time*10)*sway;
+    roll=sway*(s[i+9]*dz-s[i+10]*dx)*.005+v.fx.roll-(look && !reduced?.07*look.lean:0);
+    v.x=s[i];v.z=s[i+1];v.y=1.55-.62*s[low+index]+.006*speed*Math.sin(time*10)*sway;
     if(!first){
-      // Retract the camera before reaching tissue; keep a view over the rig.
-      let distance=0;
-      for(let d=.1;d<4.6;d+=.1){
-        if(solid(v.x-dx*d,v.z-dz*d))break;
-        distance=d;
-      }
-      if(distance<1.35){v.first=true;}
-      else{
-        distance-=.22;
-        v.x-=dx*distance;v.z-=dz*distance;v.y+=1.45;
-        pitch=Math.atan2(15*Math.tan(pitch)-1.45,15+distance);
-      }
+      const cam=shoulder(v.x,v.y,v.z,dx,dz);
+      if(cam){v.x=cam.x;v.y=cam.y;v.z=cam.z;}else v.first=true;
     }
   }
   const scope=index===s[self] && s[1347]===3?2.3:.56;
@@ -87,8 +80,8 @@ export async function createRenderer(canvas){
     v.aspect=w/h;
     post.resize(w,h);
   }
-  function draw(s,time,index,first,ads,reduced,blur){
-    v.index=index;v.first=first;v.time=time;v.ads=ads;v.reduced=reduced;
+  function draw(s,time,index,first,ads,reduced,blur,look){
+    v.index=index;v.first=first;v.time=time;v.ads=ads;v.reduced=reduced;v.look=look;
     camera(s,v);
     war.prepare();actors.prepare(s,v);
     v.shadow.on=v.quality>0;

@@ -1,7 +1,8 @@
 import {createRenderer} from './renderer.js';
 import {createBattleAudio,loadSounds} from './battle-audio.js';
-import {tiles,cols,sites,start,squad,players,mapOffset,words,stocks,arenas,selectArena,impacts,impactCount,impactSlots,hit,level,match,self,room,humans,guns,owners,deaths} from './arena.js';
+import {tiles,cols,sites,start,squad,players,mapOffset,words,stocks,arenas,selectArena,impacts,impactCount,impactSlots,hit,level,match,self,room,humans,guns,owners,deaths,apex,brute} from './arena.js';
 import {map,updateHUD,clearHUD,killed,rankCard,scoreboard,text,setNames} from './hud.js';
+import {aimed,overShoulder,corner} from './aim.js';
 import {createControls} from './controls.js';
 import {createHost,createGuest,presentAlone} from './net.js';
 import {createLobby} from './lobby.js';
@@ -24,6 +25,13 @@ let playing=false,first=true,sound=true,team=0,watch=0;
 let seat=0,link=null,party=null,kept=null;
 let yaw=0,pitch=0,ads=0,moveX=0,moveZ=0,left=null,right=null;
 let combatUntil=0;
+// Shoulder view: whether it was in use, the fighter's aim and a blocked shot.
+let chasing=false,own={yaw:0,pitch:0,blocked:false};
+// A corner being peeked around: where the player stood and where he leans to.
+let peek=null,aiming=false,lean=0;
+// Timed effects as of the last step, to hear each one start and end.
+const running=[24,25,41,42,1354,1359,1363],before=new Float32Array(running.length);
+let mending=false;
 let shoot=false,tapShot=false,zoom=false,hold=false,reload=false,sprinting=false;
 // Auto aims for the rate this display delivers; probe holds a test in progress.
 let quality=2,patience=8,goal=60,probe=null,tested=false;
@@ -32,12 +40,14 @@ $('blur').checked=!reduced;
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value));}
 function resetInput(){
   keys.clear();firing.clear();left=right=null;stick.hidden=true;moveX=moveZ=ads=0;
-  shoot=tapShot=zoom=hold=reload=sprinting=crouching=false;
+  shoot=tapShot=zoom=hold=reload=sprinting=crouching=aiming=false;peek=null;
   pressed('aim',false);pressed('sprint',false);
 }
 function resetView(){
   resetInput();yaw=(1-team)*Math.PI;pitch=0;watch=seat;combatUntil=0;
-  climb=drift=debt=streakShots=freeze=0;played=s[impactCount];renderer.fx.clear();clearHUD();
+  climb=drift=debt=streakShots=freeze=lean=0;chasing=mending=false;
+  played=s[impactCount];renderer.fx.clear();clearHUD();
+  running.forEach((k,j)=>{before[j]=s[k];});
 }
 // The simulation reads its match options from the shared block on reset.
 function reset(){
@@ -67,8 +77,8 @@ function showProgress(){
 }
 function award(points){xp+=points;earned+=points;saveXP(xp);}
 const modes={
-  siege:['5 vs 5',''],
-  versus:['Deathmatch','Respawn after every death and keep fighting. First squad to 40 kills wins.'],
+  siege:['8 vs 8',''],
+  versus:['Deathmatch','Respawn after every death and keep fighting. First squad to 60 kills wins.'],
   solo:['1 vs 5','One defender. Five viruses. Hold both sites alone or defuse the charge.'],
   survival:['Survival','Endless waves. Health refills between them. A giant Apex arrives every fifth wave.']
 };
@@ -254,15 +264,23 @@ window.addEventListener('keydown',e=>{
   if(!e.repeat){
     if(e.code==='KeyR')reload=true;
     if(e.code==='KeyQ'){
-      for(let k=rewards.length-1;k>=0;k--)if(!rewards[k].disabled){rewards[k].click();break;}
+      let k=rewards.length-1;
+      while(k>0 && rewards[k].disabled)k--;
+      press(rewards[k]);
     }
-    if(e.code.startsWith('Digit'))rewards[Number(e.code.slice(5))-1]?.click();
+    if(e.code.startsWith('Digit'))press(rewards[Number(e.code.slice(5))-1]);
     if(e.code==='KeyF')tapShot=true;
-    if(e.code==='KeyG')$('streak').click();
+    if(e.code==='KeyG')press($('streak'));
   }
   keys.add(e.code);
 });
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Tab')board(false);});
+// A skill that isn't ready answers with a dull click.
+function press(button){
+  if(!button)return;
+  if(!button.disabled)button.click();
+  else if(sound)audio?.denied();
+}
 function look(dx,dy,sensitivity){
   const amount=sensitivity*(1-(s[1347]===3?.76:.46)*ads);
   yaw+=dx*amount;pitch=Math.max(-1.22,Math.min(1.22,pitch-dy*amount));
@@ -365,19 +383,14 @@ $('reload').onclick=()=>{reload=true;};
 for(let k=0;k<rewards.length;k++){
   rewards[k].onclick=()=>{
     // A guest asks the host, whose answer arrives with the next news.
-    if(party?.role==='guest'){link.use(k);if(sound && audio)audio.deploy();return;}
-    const bank=s[stocks[k]];
-    sim.rush_power(ptr,words,k);
-    if(!sound || !audio || bank===s[stocks[k]])return;
-    if(k===0)audio.scan();else audio.deploy();
+    if(party?.role==='guest'){link.use(k);if(sound)audio?.tap();}
+    else sim.rush_power(ptr,words,k);
   };
 }
 
 $('streak').onclick=()=>{
-  if(party?.role==='guest'){link.use(4);if(sound && audio)audio.deploy();return;}
-  const bank=s[1369]+s[1370]+s[1371];
-  sim.rush_streak(ptr,words);
-  if(sound && audio && bank!==s[1369]+s[1370]+s[1371])audio.deploy();
+  if(party?.role==='guest'){link.use(4);if(sound)audio?.tap();}
+  else sim.rush_streak(ptr,words);
 };
 
 const shots=new Float32Array(players),fallen=new Uint8Array(players);
@@ -398,7 +411,7 @@ function resolve(struck){
   for(;played<s[impactCount];played++){
     const e=impacts+played%impactSlots*8,kind=s[e],who=s[e+6];
     renderer.fx.event(s,e);
-    const head=s[1364]>.6,boss=who===players-1 && s[1352];
+    const head=s[1364]>.6,boss=who===apex && s[1352];
     const foe=who<players && Math.floor(who/squad)!==team;
     const killer=s[owners+played%impactSlots],mine=foe && killer===human;
     if(kind===hit.kill)killed(s,killer,who,mine && head,boss,mine);
@@ -409,7 +422,7 @@ function resolve(struck){
     const [pan,d]=heard(s[e+1],s[e+3]);
     // One wet and one dry report per step is enough for a full shotgun blast.
     if(kind===hit.body || kind===hit.head){
-      if(who!==human && !wet){audio.flesh(kind===hit.head,who===8,pan,d,foe && struck);wet=true;}
+      if(who!==human && !wet){audio.flesh(kind===hit.head,who===brute,pan,d,foe && struck);wet=true;}
     }else if(kind===hit.tissue){if(!dry){audio.tissue(pan,d);dry=true;}}
     else if(kind===hit.kill){if(who!==human)audio.kill(head,boss?2:1,pan,d,mine);}
     else if(kind===hit.miss){if(who===watch)audio.crack(pan);}
@@ -419,6 +432,36 @@ function resolve(struck){
     }
   }
 }
+// Aiming beside a corner steps out past it, and letting go steps back. Moving
+// by hand takes over. Returns the world direction to walk, if any.
+function sidestep(aim,manual,x,z){
+  if(manual)peek=null;
+  if(aim!==aiming){
+    aiming=aim;
+    if(aim && !manual && !peek){
+      const o=corner(x,z,yaw);
+      if(o)peek={home:[x,z],out:[x+Math.cos(yaw)*o,z-Math.sin(yaw)*o],side:Math.sign(o)};
+    }
+    if(peek)peek.left=48;
+  }
+  lean+=((peek && aim?peek.side:0)-lean)*.2;
+  if(!peek)return null;
+  const [gx,gz]=aim?peek.out:peek.home,dx=gx-x,dz=gz-z,d=Math.hypot(dx,dz);
+  if(!aim && (d<.06 || --peek.left<0)){peek=null;return null;}
+  if(d<.03)return null;
+  const pace=Math.min(1,.64*d)/d;
+  return [dx*pace,dz*pace];
+}
+// Say when a skill starts and when it runs out.
+function announce(alive){
+  running.forEach((k,j)=>{
+    const now=s[k],was=before[j];
+    before[j]=now;
+    if(!alive || !sound || !audio)return;
+    if(now>was)audio.power(j);
+    else if(was && !now)audio.spent(j);
+  });
+}
 function tick(){
   const p=start(seat),round=s[9],phase=s[1],clock=s[3],hp=s[p+4],kills=s[p+11],shield=s[41],plate=s[1372];
   const hits=s[21],strike=s[27],loading=s[p+6],user=s[7];
@@ -426,16 +469,36 @@ function tick(){
   const aim=zoom && hp>0 && !s[p+6] && phase<2 && s[1347]!==5;
   ads=reduced?+aim:ads+(+aim-ads)*.28;
   look(keys.has('ArrowRight')-keys.has('ArrowLeft'),keys.has('ArrowDown')-keys.has('ArrowUp'),.036);
-  const strafe=moveX+keys.has('KeyD')-keys.has('KeyA');
-  const forward=moveZ+keys.has('KeyW')-keys.has('KeyS');
+  let strafe=moveX+keys.has('KeyD')-keys.has('KeyA');
+  let forward=moveZ+keys.has('KeyW')-keys.has('KeyS');
   const sprint=!aim && (sprinting || keys.has('ShiftLeft') || keys.has('ShiftRight'));
   settle();
-  const row=[strafe,forward,yaw,pitch,+sprint,+(tapShot || shoot || keys.has('KeyF')),+reload,+(hold || keys.has('KeyE')),+(crouching || keys.has('KeyX'))];
+  // Changing view keeps the crosshair on the same target.
+  const chase=!first && ads<=.1 && hp>0;
+  if(chase!==chasing){
+    if(hp>0)({yaw,pitch}=chase?overShoulder(s,seat,yaw,pitch):own);
+    chasing=chase;
+  }
+  const step=sidestep(aim,!!(strafe || forward),s[p],s[p+1]);
+  own=chase?aimed(s,seat,yaw,pitch):{yaw,pitch,blocked:false};
+  if(step || own.yaw!==yaw){
+    // Walk where the view points, though the fighter faces his target.
+    const size=Math.max(1,Math.hypot(strafe,forward)),sn=Math.sin(yaw),cs=Math.cos(yaw);
+    const [dx,dz]=step ?? [(strafe*cs+forward*sn)/size,(forward*cs-strafe*sn)/size];
+    const a=Math.sin(own.yaw),b=Math.cos(own.yaw);
+    strafe=dx*b-dz*a;forward=dx*a+dz*b;
+  }
+  const tapped=tapShot,slid=s[1351];
+  const row=[strafe,forward,own.yaw,own.pitch,+sprint,+(tapShot || shoot || keys.has('KeyF')),+reload,+(hold || keys.has('KeyE')),+(crouching || keys.has('KeyX'))];
   const settled=!party || party.role==='host' || link.ready;
   if(party)link.advance(row);else{sim.rush_step(ptr,words,stepTime,...row);presentAlone(s);}
   reload=tapShot=false;
   // The first news from the host is a starting point, not a burst of events.
-  if(!settled){played=s[impactCount];for(let n=0;n<players;n++)shots[n]=s[start(n)+20];return;}
+  if(!settled){
+    played=s[impactCount];for(let n=0;n<players;n++)shots[n]=s[start(n)+20];
+    running.forEach((k,j)=>{before[j]=s[k];});
+    return;
+  }
   if(phase<2){
     const won=s[1]>=2 && s[2]===team;
     const prize=50*won+100*(won && s[1]===3),points=killXP*(s[p+11]-kills)+prize;
@@ -450,7 +513,7 @@ function tick(){
   }
   if(!hp && s[p+4]>0){
     // Back in the fight: look the way the simulation faced us.
-    watch=seat;yaw=Math.atan2(s[p+2],s[p+3]);pitch=climb=drift=debt=0;
+    watch=seat;yaw=Math.atan2(s[p+2],s[p+3]);pitch=climb=drift=debt=0;chasing=chase;
   }
   if(s[p+20]>fired)kick(weapon);
   resolve(s[21]>hits || s[27]>strike);
@@ -459,6 +522,7 @@ function tick(){
     for(let n=team*squad;n<(team+1)*squad;n++)if(s[start(n)+4]){watch=n;break;}
   }
   if(phase>=2)return;
+  announce(hp>0 && s[p+4]>0);
   for(let n=0;n<players;n++){
     const j=start(n);
     if(shots[n]!==s[j+20]){
@@ -475,7 +539,7 @@ function tick(){
   for(let k=0;k<tinks.length;k+=3)audio.tink(...heard(tinks[k],tinks[k+1]),tinks[k+2]);
   tinks.length=0;
   audio.health(s[p+4]/(team && !party?75:100));
-  if(s[1358]>turret){const [pan,d]=heard(s[1355],s[1356]);audio.shot(10,pan,d+4);}
+  if(s[1358]>turret){const [pan,d]=heard(s[1355],s[1356]);audio.shot(players,pan,d+4);}
   if(s[1353]>streak && s[1353]%5!==1)audio.ready();
   if(s[21]>hits && s[21]%4===0)audio.ready();
   // Swapping to or from the minigun is not a reload.
@@ -483,7 +547,17 @@ function tick(){
     if(s[p+6]>loading)audio.reload(0,weapon);
     if(loading>.8 && s[p+6]<=.8)audio.reload(1,weapon);
     if(loading>.32 && s[p+6]<=.32)audio.reload(2,weapon);
+    if(loading && !s[p+6])audio.loaded();
+    else if(loading && tapped)audio.denied();
     if(user!==s[7] && s[7]===seat)audio.reload(1);
+    if(s[1351]>slid)audio.slid();
+  }
+  // Healing starts with a breath and ends with a chime.
+  if(s[p+4]>hp && hp && !mending){mending=true;audio.mend(false);}
+  else if(mending && s[p+4]<=hp){
+    if(s[p+4]>=(team && !party?75:100))audio.mend(true);
+    // A guest's health arrives in steps, so equal readings are no news.
+    if(s[p+4]<hp || s[p+4]>=(team && !party?75:100))mending=false;
   }
   if(s[p+4]<hp)audio.hurt();
   else if(s[41]<shield || s[1372]<plate)audio.flesh(false,true,0,0,false);
@@ -567,9 +641,11 @@ function frame(now){
     }
     measure(now);
   }
-  const v=renderer.draw(s,time,playing?watch:-1,first || ads>.1,ads,reduced,!reduced && $('blur').checked);
+  const v=renderer.draw(s,time,playing?watch:-1,first || ads>.1,ads,reduced,!reduced && $('blur').checked,
+    playing && watch===seat && s[start(seat)+4]>0?{yaw,pitch,lean}:null);
   if(playing){
     updateHUD(s,v,time,first || ads>.1);
+    $('reticle').classList.toggle('blocked',own.blocked);
     if(party?.role==='guest' && link.silence>1500)text('hint','Waiting for the host');
     if(s[1]===3 && !dialog.open)popup('Match over');
   }

@@ -87,18 +87,23 @@ export function selectArena(id){tiles=arenas[id].tiles;}
 export const size=4,cols=tiles[0].length,rows=tiles.length;
 export const sites=[{x:14,z:42,name:'A'},{x:62,z:42,name:'B'}];
 export const start=i=>64+24*i;
-export const squad=5,players=2*squad;
-export const names=['Vega','Pulse','Ember','Echo','Blaze','Runner','Spitter','Stalker','Brute','Apex'];
+export const squad=8,players=2*squad;
+export const names=['Vega','Pulse','Ember','Echo','Blaze','Nova','Rook','Flint','Runner','Spitter','Stalker','Brute','Apex','Runner II','Spitter II','Stalker II'];
 export const difficulty=['Easy','Medium','Hard','Hard','Elite'];
+// Germs past the fifth repeat the breeds in order.
+export const breeds=5,brute=squad+3,apex=squad+4;
+export const breed=n=>(n-squad)%breeds;
 // Float offsets shared with simulation.blood; two hunter rows follow the roster.
 // The expansion block after the pathfinding scratch space also matches it.
-export const mapOffset=start(players+2),words=3648;
+export const mapOffset=4848,words=5840;
 // Match options and per-fighter tallies, in the block after the impact ring.
-export const level=1640,match=1641,deaths=1650,wait=1660,guard=1670;
+export const level=1640,match=1641,deaths=1650,wait=1666,guard=1682;
+// How low each fighter crouches, and the health each Germ started with.
+export const low=1698,virusHealth=1794;
 // Rooms: the live human, room flag, step count, which humans' turret, hunters
 // and airstrike are on show, pings, seats, input rows, event owners, parked
 // per-human blocks and chosen weapons.
-export const self=1642,room=1643,tickCount=1645,shown=1646,pings=1690,humans=1700,inputs=1710,owners=1810,contexts=2660,contextSize=96,guns=3630;
+export const self=1642,room=1643,tickCount=1645,shown=1646,pings=1714,humans=1730,inputs=1810,owners=1970,contexts=3290,contextSize=96,guns=4826;
 // Ring of impacts for effects and sound: kind, x, y, z, direction x and z,
 // victim, force. The host remembers how many it has already played.
 export const impacts=1384,impactCount=1383,impactSlots=32;

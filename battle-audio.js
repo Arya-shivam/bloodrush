@@ -1,3 +1,5 @@
+import { players } from './arena.js';
+
 // Patrol, contact, planted charge, final seconds. Keep the same pulse grid
 // across transitions so taking a hit doesn't restart a musical phrase.
 const tempo = [0, 68, 86, 106, 132];
@@ -216,11 +218,11 @@ export function createBattleAudio(ctx, sounds) {
     }
   }
 
-  // Ten independent weapon positions and one fixed charge channel.
+  // One position per fighter and a shared one for the charge and turret.
   let mix, directions;
   function enableEffects() {
     mix = bus(muffle);
-    directions = Array.from({ length: 11 }, () => direction(mix));
+    directions = Array.from({ length: players + 1 }, () => direction(mix));
   }
   enableEffects();
 
@@ -290,7 +292,7 @@ export function createBattleAudio(ctx, sounds) {
   function flesh(head, armored, pan, distance, own) {
     if (!mix) return;
     const t = ctx.currentTime, near = 1 / (1 + .06 * distance);
-    const out = at(10, pan, distance * .5);
+    const out = at(players, pan, distance * .5);
     play(out, clips[head ? pick(['head-a', 'head-b']) : pick(['flesh-a', 'flesh-b', 'flesh-c'])], t,
       (own ? .5 : .26) * near, (head ? .82 : 1) + Math.random() * .2);
     if (armored) play(out, clips.armor, t, (own ? .5 : .2) * near, .9 + Math.random() * .25);
@@ -301,7 +303,7 @@ export function createBattleAudio(ctx, sounds) {
   }
   function kill(head, scale, pan, distance, own) {
     if (!mix) return;
-    const t = ctx.currentTime, near = 1 / (1 + .05 * distance), out = at(10, pan, distance * .4);
+    const t = ctx.currentTime, near = 1 / (1 + .05 * distance), out = at(players, pan, distance * .4);
     play(out, clips[pick(['burst-a', 'burst-b'])], t, (own ? .95 : .4) * near, (scale > 1 ? .55 : .86) + Math.random() * .16);
     if (!own) return;
     play(mix, clips.thump, t, scale > 1 ? .8 : .5, scale > 1 ? .5 : .78);
@@ -311,7 +313,7 @@ export function createBattleAudio(ctx, sounds) {
   }
   function tissue(pan, distance) {
     if (!mix) return;
-    play(at(10, pan, distance), clips[pick(['tissue-a', 'tissue-b'])], ctx.currentTime,
+    play(at(players, pan, distance), clips[pick(['tissue-a', 'tissue-b'])], ctx.currentTime,
       .55 / (1 + .12 * distance), .85 + Math.random() * .35);
   }
   // Supersonic crack of a round that only just missed.
@@ -378,11 +380,93 @@ export function createBattleAudio(ctx, sounds) {
     voice(mix, strings, t, 660, .15, .13);
     voice(mix, strings, t + .11, 990, .18, .14);
   }
-  function scan() {
+  // One voice per skill: scan, blood cells, shield, overdrive, turret,
+  // airstrike, juggernaut.
+  function power(id) {
     if (!mix) return;
     const t = ctx.currentTime;
-    rush(mix, t, .63, 360, 5600, .46, .08);
-    voice(mix, strings, t, 1090, .56, .2, .012, 840);
+    if (id === 0) {
+      // Sonar: a sweep, then a ping and its echo.
+      rush(mix, t, .63, 360, 5600, .46, .08);
+      for (const [wait, level] of [[0, .22], [.34, .1]]) voice(mix, strings, t + wait, 1090, .5, level, .008, 1040);
+    } else if (id === 1) {
+      // Two wet bodies dropping in.
+      for (let k = 0; k < 2; k++) {
+        play(mix, clips[k ? 'burst-b' : 'burst-a'], t + k * .15, .5, 1.45 - k * .2);
+        voice(mix, bass, t + k * .15, 95, .24, .3, .01, 260 + 90 * k);
+      }
+    } else if (id === 2) {
+      // Plates lock, then the field hums up a fifth.
+      play(mix, clips.armor, t, .75, .7);
+      play(mix, clips.latch, t + .1, .5, .8);
+      voice(mix, brass, t + .06, 147, .75, .2, .16, 220);
+      voice(mix, strings, t + .1, 440, .8, .13, .2, 660);
+    } else if (id === 3) {
+      // Three quickening heartbeats under a rising engine.
+      for (const wait of [0, .15, .26]) play(mix, heart, t + wait, .7, 1.25 + wait);
+      voice(mix, bass, t, 82, .62, .26, .05, 330);
+      rush(mix, t, .6, 500, 7400, .5, .4);
+    } else if (id === 4) {
+      // Legs down, lid closed, two beeps.
+      play(mix, clips.thump, t, .7, 1.1);
+      play(mix, clips.pump, t + .13, .6, .8);
+      for (const wait of [.36, .47]) voice(mix, strings, t + wait, 1320, .07, .15);
+    } else if (id === 5) {
+      // Radio beeps and something falling.
+      for (const wait of [0, .1]) voice(mix, brass, t + wait, 740, .07, .16);
+      voice(mix, strings, t + .22, 1900, 1.2, .15, .1, 420);
+      rush(mix, t + .22, 1.2, 4200, 420, .4, .7);
+    } else {
+      // Heavy plates, then a low roar.
+      for (let k = 0; k < 3; k++) play(mix, clips.armor, t + k * .13, .7, .75 - k * .1);
+      play(mix, kick, t + .4, .8, .62);
+      voice(mix, brass, t + .4, 73, .8, .32, .05, 98);
+    }
+  }
+  // A skill running out. The shield shatters; the airstrike speaks for itself.
+  function spent(id) {
+    if (!mix || id === 5) return;
+    const t = ctx.currentTime;
+    if (id === 2) {
+      play(mix, clips.armor, t, .8, 1.5);
+      play(mix, clips['tissue-a'], t, .6, 1.9);
+      rush(mix, t, .34, 7000, 700, .6, .004);
+      voice(mix, strings, t, 660, .35, .16, .004, 196);
+      return;
+    }
+    voice(mix, strings, t, 520, .3, .1, .01, 260);
+    if (id > 2) play(mix, clips.latch, t + .06, .3, .7);
+  }
+  function tap() {
+    if (mix) play(mix, clips.latch, ctx.currentTime, .3, 1.8);
+  }
+  // Not ready: a dull double click.
+  function denied() {
+    if (!mix) return;
+    const t = ctx.currentTime;
+    play(mix, clips.latch, t, .32, .62);
+    voice(mix, bass, t, 130, .1, .2, .003, 98);
+  }
+  function loaded() {
+    if (!mix) return;
+    const t = ctx.currentTime;
+    play(mix, clips.latch, t, .5, 1.45);
+    voice(mix, strings, t + .02, 1480, .09, .09, .003);
+  }
+  function slid() {
+    if (mix) rush(mix, ctx.currentTime, .5, 1900, 260, .5, .03);
+  }
+  // Health coming back: a slow breath in, then a soft fifth once full.
+  function mend(done) {
+    if (!mix) return;
+    const t = ctx.currentTime;
+    if (done) {
+      voice(mix, strings, t, 523, .3, .1, .02);
+      voice(mix, strings, t + .1, 784, .42, .1, .02);
+    } else {
+      rush(mix, t, 1.1, 300, 1500, .3, .6);
+      voice(mix, strings, t, 262, 1.1, .1, .45, 392);
+    }
   }
   function deploy() {
     if (!mix) return;
@@ -394,7 +478,7 @@ export function createBattleAudio(ctx, sounds) {
   }
   function charge(pan, distance, exploded) {
     if (!mix) return;
-    const out = at(10, pan, exploded ? distance * .3 : 0), t = ctx.currentTime;
+    const out = at(players, pan, exploded ? distance * .3 : 0), t = ctx.currentTime;
     const level = 1 / (1 + .06 * distance);
     if (exploded) {
       play(mix, clips.blast, t, 1.1 * level, .9);
@@ -420,5 +504,5 @@ export function createBattleAudio(ctx, sounds) {
     bow(mix, t + .1, 45, .96, .23);
     bow(mix, t + .16, 50, .82, .17);
   }
-  return { update, distant, ringing, shot, flesh, kill, tissue, crack, tink, health, reload, ready, scan, deploy, charge, hurt, victory, decoded };
+  return { update, distant, ringing, shot, flesh, kill, tissue, crack, tink, health, reload, ready, power, spent, tap, denied, loaded, slid, mend, deploy, charge, hurt, victory, decoded };
 }

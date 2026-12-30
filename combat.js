@@ -1,5 +1,5 @@
 import {program} from './gl.js';
-import {start,sites,players,self,shown} from './arena.js';
+import {start,sites,players,self,shown,low,apex} from './arena.js';
 
 const vert=`#version 300 es
 layout(location=0) in vec3 point;
@@ -64,7 +64,7 @@ export function createFire(gl,gain){
     const human=s[self],h=start(human),weapon=s[1347],reduced=v.reduced;
     const warning=s[shown+2]/1.5,blast=s[1362]/.6,tx=s[1360],tz=s[1361];
     const turret=s[1357]>=0?s[1358]/.14:0;
-    const target=start(s[1357]),targetY=s[1357]===9 && s[1352]?2.3:1.55;
+    const target=start(s[1357]),targetY=s[1357]===apex && s[1352]?2.3:1.55;
     // Store the emission time rather than tying the whole splash to a flash.
     if(weapon===4 && s[h+7]>0)lastAcid=s[10]+s[h+7]-.105;
     const acid=weapon===4 && s[h+20] && s[10]>=lastAcid?Math.max(0,1-(s[10]-lastAcid)/.44):0;
@@ -74,14 +74,14 @@ export function createFire(gl,gain){
       const i=start(n),f=s[i+7]/.105,id=n===human?weapon:0,first=n===v.index && v.first;
       if(f<=0 || id===5 || (first && !id))continue;
       const dx=s[i+2],dz=s[i+3],a=s[i+12],cp=Math.cos(a),sp=Math.sin(a);
-      const boss=n===9 && s[1352];
+      const boss=n===apex && s[1352];
       // The first-person model is in a separate near-depth projection. Start
       // its ray just under the sight line instead of at the actor's shoulder.
       const side=first?.22*(1-v.ads):.55;
       const drop=first?.19-.13*v.ads:.2,reach=first?1.15:1.56;
       const len=reach*cp+drop*sp;
       const x=s[i]+side*dz+len*dx,z=s[i+1]-side*dx+len*dz;
-      const y=(boss?2.3:1.55)-.62*s[1680+n]-drop*cp+reach*sp;
+      const y=(boss?2.3:1.55)-.62*s[low+n]-drop*cp+reach*sp;
       const [r,g,b]=colors[id],light=f*(reduced?.48:1);
       point(x,y,z,light*r,light*g,light*b,0);
       point(s[i+13],s[i+14],s[i+15],light*r*.55,light*g*.55,light*b*.55,0);

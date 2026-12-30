@@ -5,7 +5,7 @@ import {DurableObject} from 'cloudflare:workers';
 //                   [2][guests][shared length u16][shared]{[id][length u16][bytes]}
 //   relay -> guest: [1][payload]  or  [2][shared length u16][shared][own bytes]
 //   guest -> relay: [payload]     relay -> host: [id][payload]
-const seats=9,limit=16384;
+const seats=15,limit=16384;
 const home='https://bloodrush-seven.vercel.app';
 const local=/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 

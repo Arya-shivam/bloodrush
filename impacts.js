@@ -1,5 +1,5 @@
 import {program} from './gl.js';
-import {solid,size,players,start,squad,hit,self} from './arena.js';
+import {solid,size,players,start,squad,hit,self,apex,brute,breed} from './arena.js';
 
 const {random,floor,abs,min,max,sin,cos,exp,hypot,PI}=Math;
 const spread=a=>(random()*2-1)*a;
@@ -7,8 +7,8 @@ const between=(a,b)=>a+(b-a)*random();
 
 // Fluid carried by each roster slot, and the tissue thrown up in each organ.
 const crimson=[.24,.004,.006];
-const fluids=[...Array(squad).fill(crimson),
-  [.115,.135,.022],[.012,.105,.115],[.1,.022,.17],[.26,.055,.008],[.27,.006,.03]];
+const ichor=[[.115,.135,.022],[.012,.105,.115],[.1,.022,.17],[.26,.055,.008],[.27,.006,.03]];
+const fluids=Array.from({length:players},(_,n)=>n<squad?crimson:ichor[breed(n)]);
 const flesh=[[.27,.022,.02],[.035,.17,.19],[.24,.035,.27],[.29,.13,.02]];
 const acidFluid=[.2,.42,.02];
 const flashTints=[[2,.9,.3],[1.3,.4,2.4],[2.4,.75,.2],[.7,1.8,2.6],[1.2,2.6,.2],[0,0,0],[2.4,1.1,.2]];
@@ -376,7 +376,7 @@ export function createImpacts(gl,gain,view){
     const kind=s[e],x=s[e+1],y=s[e+2],z=s[e+3],dx=s[e+4],dz=s[e+5],who=s[e+6],force=s[e+7];
     const human=s[self],color=fluids[who],own=who===human && view.index===human;
     if(kind===hit.body || kind===hit.head){
-      const i=start(who),boss=who===players-1 && s[1352];
+      const i=start(who),boss=who===apex && s[1352];
       if(own){
         // Snap the head away from the shot instead of spraying the lens.
         shake=min(1.2,shake+.34);
@@ -390,7 +390,7 @@ export function createImpacts(gl,gain,view){
       spray(x+dx*.6,y,z+dz*.6,dx,dz,color,6+power*(head?3:1.6),9,1.5,.045);
       puff(x-dx*.2,y,z-dz*.2,-dx*1.1,.4,-dz*1.1,bright,head?.85:.62,.22,head?2.6:1.8,.32);
       if(power>4 || head)puff(x+dx*.8,y,z+dz*.8,dx*4,.5,dz*4,color,.6,.3,2.6,.42);
-      if(who===8 && !head)for(let j=0;j<6;j++)drop(x,y,z,-dx*4+spread(4),spread(4),-dz*4+spread(4),[1,.55,.16],.012,.22,5);
+      if(who===brute && !head)for(let j=0;j<6;j++)drop(x,y,z,-dx*4+spread(4),spread(4),-dz*4+spread(4),[1,.55,.16],.012,.22,5);
       if(random()<.16+force*.06)behind(x,y,z,dx,dz,6,between(.3,.55)+.045*power,color,false);
       fx.jolt[2*who]+=dx*min(.5,.07*force+.05)*(boss?.25:1);
       fx.jolt[2*who+1]+=dz*min(.5,.07*force+.05)*(boss?.25:1);
@@ -412,7 +412,7 @@ export function createImpacts(gl,gain,view){
         puff(bx,y,bz,-dx*.8,.25,-dz*.8,tissue,.34,.13,1.1,.42);
       }
     }else if(kind===hit.kill){
-      const boss=who===players-1 && s[1352],scale=boss?2.4:who===8?1.25:1;
+      const boss=who===apex && s[1352],scale=boss?2.4:who===brute?1.25:1;
       const shatter=who>=squad && (boss || force>=2);
       if(shatter)fx.burst[who]=1;
       const heavy=force>=4.9,chunks=boss?60:shatter?heavy?30:20:7,push=min(9,2.4+force*.75);

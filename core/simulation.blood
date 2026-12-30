@@ -2,16 +2,18 @@ namespace rush
 
 // All positions use the XZ plane. The host copies the immutable 19 x 17 arena
 // into MAP once; separate queue and parent spans are reused by all bot searches.
-priv const SQUAD: u64 = 5
-priv const PLAYERS: u64 = 10
-priv const RUNNER: u64 = 5
-priv const SPITTER: u64 = 6
-priv const STALKER: u64 = 7
-priv const BRUTE: u64 = 8
-priv const APEX: u64 = 9
-priv const MAP: u64 = 352
-priv const QUEUE: u64 = 680
-priv const PARENT: u64 = 1008
+priv const SQUAD: u64 = 8
+priv const PLAYERS: u64 = 16
+// The first five Germs are one of each breed; the rest repeat them in order.
+priv const BREEDS: u64 = 5
+priv const RUNNER: u64 = 8
+priv const SPITTER: u64 = 9
+priv const STALKER: u64 = 10
+priv const BRUTE: u64 = 11
+priv const APEX: u64 = 12
+priv const MAP: u64 = 4848
+priv const QUEUE: u64 = 5176
+priv const PARENT: u64 = 5504
 priv const COLS: u64 = 19
 priv const ACTORS: u64 = 64
 priv const STRIDE: u64 = 24
@@ -40,7 +42,7 @@ priv const RADAR: u64 = 24
 priv const HUNT: u64 = 25
 priv const CONFIRM: u64 = 26
 priv const STRIKE: u64 = 27
-priv const CHASE: u64 = 28
+priv const TIMERS: u64 = 28
 priv const CONTACT_A: u64 = 38
 priv const CONTACT_B: u64 = 39
 priv const SOLO: u64 = 40
@@ -50,8 +52,6 @@ priv const SHIELDS: u64 = 43
 priv const DRIVES: u64 = 44
 priv const MARKED: u64 = 45
 priv const MARK_TIME: u64 = 46
-priv const TRAIL: u64 = 48
-priv const VIRUS_HP: u64 = 58
 priv const BLOOD: u64 = 0
 priv const GERMS: u64 = 1
 priv const X: u64 = 0
@@ -137,20 +137,27 @@ priv const GHOST: u64 = 1644
 priv const TICK: u64 = 1645
 priv const BY: u64 = 1649
 priv const DEATHS: u64 = 1650
-priv const WAIT: u64 = 1660
-priv const GUARD: u64 = 1670
-priv const MATCH_END: u64 = 1680
-priv const LOW: u64 = 1680
-priv const HUMAN: u64 = 1700
+priv const WAIT: u64 = 1666
+priv const GUARD: u64 = 1682
+priv const MATCH_END: u64 = 1698
+// The host keeps pings between these two.
+priv const LOW: u64 = 1698
+priv const HUMAN: u64 = 1730
+// Seconds each human must still go unhurt before healing starts, then each
+// bot's pursuit deadline and last sighting, and what each Germ started with.
+priv const REST: u64 = 1746
+priv const CHASE: u64 = 1762
+priv const TRAIL: u64 = 1778
+priv const VIRUS_HP: u64 = 1794
 // Per actor: strafe, forward, yaw, pitch, sprint, fire, reload, hold, crouch
 // and how many steps ago the shooter saw the world.
-priv const INPUT: u64 = 1710
-priv const OWNERS: u64 = 1810
-priv const HISTORY: u64 = 1850
+priv const INPUT: u64 = 1810
+priv const OWNERS: u64 = 1970
+priv const HISTORY: u64 = 2010
 priv const AGES: u64 = 40
-priv const CONTEXTS: u64 = 2660
+priv const CONTEXTS: u64 = 3290
 priv const CONTEXT: u64 = 96
-priv const GUNS: u64 = 3630
+priv const GUNS: u64 = 4826
 priv const BODY: f32 = 1.0
 priv const SKULL: f32 = 2.0
 priv const TISSUE: f32 = 3.0
@@ -166,6 +173,7 @@ priv const BLADE: f32 = 5.0
 priv const MINIGUN: f32 = 6.0
 
 priv fn slot(n: u64) -> u64 { ACTORS + n * STRIDE }
+priv fn breed(n: u64) -> u64 { if n < SQUAD || n >= PLAYERS { n } else { SQUAD + (n - SQUAD) % BREEDS } }
 priv fn cell(x: f32, z: f32) -> u64 { (z / 4.0).to_u64() * COLS + (x / 4.0).to_u64() }
 priv fn square(a: f32) -> f32 { a * a }
 priv fn site_x(id: f32) -> f32 { if id == 1.0 { 14.0 } else { 62.0 } }
@@ -176,7 +184,8 @@ priv fn near_site(x: f32, z: f32) -> f32 {
 }
 
 priv fn health(n: u64) -> f32 {
-    if n == RUNNER { 75.0 } else if n == SPITTER { 90.0 } else if n == BRUTE { 160.0 } else if n == APEX { 125.0 } else { 100.0 }
+    let kind = breed(n)
+    if kind == RUNNER { 75.0 } else if kind == SPITTER { 90.0 } else if kind == BRUTE { 160.0 } else if kind == APEX { 125.0 } else { 100.0 }
 }
 
 priv fn living(s: [f32], team: u64) -> u64 {
@@ -202,12 +211,12 @@ priv fn exchange(mut s: [f32], from: u64, to: u64, base: u64, park: bool) {
 
 priv fn transfer(mut s: [f32], n: u64, park: bool) {
     let base = CONTEXTS + n * CONTEXT
-    exchange(mut s, HIT, CHASE, base, park)
+    exchange(mut s, HIT, TIMERS, base, park)
     exchange(mut s, SHIELD, MARK_TIME + 1, base + 9, park)
     exchange(mut s, LOADOUT, BOSS, base + 15, park)
     exchange(mut s, STREAK, HAZARD, base + 21, park)
     exchange(mut s, SENTRIES, END, base + 33, park)
-    exchange(mut s, ACTORS + PLAYERS * STRIDE, MAP, base + 44, park)
+    exchange(mut s, slot(PLAYERS), slot(PLAYERS + 2), base + 44, park)
 }
 
 // Make one human's block live.
@@ -231,7 +240,7 @@ priv fn center(s: [f32], n: u64) -> f32 {
 }
 
 priv fn girth(s: [f32], n: u64) -> f32 {
-    if n == APEX && s[BOSS] > 0.0 { 1.85 } else if n == BRUTE { 1.17 } else if n == RUNNER { 0.87 } else { 1.0 }
+    if n == APEX && s[BOSS] > 0.0 { 1.85 } else if n == BRUTE { 1.17 } else if breed(n) == RUNNER { 0.87 } else { 1.0 }
 }
 
 // A capacity of zero means the weapon never runs dry.
@@ -252,7 +261,7 @@ priv fn vital(s: [f32], n: u64) -> f32 { if s[ROOM] > 0.0 && manned(s, n) { 100.
 priv fn fresh(mut s: [f32]) {
     s[HIT] = 0.0
     s[SOURCE] = 0.0
-    for k in RADAR..CHASE { s[k] = 0.0 }
+    for k in RADAR..TIMERS { s[k] = 0.0 }
     for k in SHIELD..SHIELDS { s[k] = 0.0 }
     s[MARKED] = 0.0
     s[MARK_TIME] = 0.0
@@ -280,6 +289,7 @@ priv fn begin_round(mut s: [f32]) {
     s[SHIELD] = 0.0
     s[DRIVE] = 0.0
     for k in MARKED..ACTORS { s[k] = 0.0 }
+    for k in REST..INPUT { s[k] = 0.0 }
     // The streak and its banked rewards survive a round; deployed ones do not.
     for k in TURRET..SENTRIES { s[k] = 0.0 }
     for k in ARMOR..END { s[k] = 0.0 }
@@ -293,7 +303,9 @@ priv fn begin_round(mut s: [f32]) {
         let kills = s[i + KILLS]
         for j in 0..STRIDE { s[i + j] = 0.0 }
         let lane = n % SQUAD
-        s[i + X] = if lane == 0 { 38.0 } else if lane == 1 { 34.0 } else if lane == 2 { 42.0 } else if lane == 3 { 30.0 } else { 46.0 }
+        // Fan out from the middle of the spawn row, left then right.
+        let step = ((lane + 1) / 2).to_f32() * 4.0
+        s[i + X] = if lane % 2 == 1 { 38.0 - step } else { 38.0 + step }
         s[i + Z] = if n < SQUAD { 62.0 } else { 6.0 }
         s[i + FZ] = if n < SQUAD { -1.0 } else { 1.0 }
         s[i + HP] = if s[SOLO] > 0.0 && n > 0 && n < SQUAD { 0.0 } else { vital(s, n) }
@@ -308,6 +320,8 @@ priv fn begin_round(mut s: [f32]) {
                     s[i + HP] += (wave - 1.0) * 5.0
                 }
             }
+            // One defender alone faces one of each breed.
+            if s[SOLO] > 0.0 && s[SURVIVAL] == 0.0 && lane >= BREEDS { s[i + HP] = 0.0 }
             s[VIRUS_HP + n - SQUAD] = s[i + HP]
         }
         s[i + MAG] = 24.0
@@ -410,6 +424,7 @@ priv fn damage(mut s: [f32], n: u64, victim: u64, amount: f32, rifle_hit: bool) 
     s[BY] = n.to_f32()
     if manned(s, victim) {
         enter(mut s, victim)
+        s[REST + victim] = 5.0
         let plate = s[ARMOR].min(amount)
         s[ARMOR] -= plate
         let absorbed = s[SHIELD].min(amount - plate)
@@ -553,6 +568,7 @@ priv fn shoot(mut s: [f32], n: u64, human: bool) {
     s[GUARD + n] = 0.0
     s[BY] = n.to_f32()
     let gun = if human { s[WEAPON] } else { 0.0f32 }
+    let kind = breed(n)
     s[i + FLASH] = 0.105
     s[i + SHOTS] += 1.0
     let seq = s[i + SHOTS]
@@ -560,11 +576,11 @@ priv fn shoot(mut s: [f32], n: u64, human: bool) {
     let pause = seq.to_u64() % 4 == 0
     let spread = if hostile { 0.06f32 } else { 0.078f32 }
     let interval = if hostile { 0.18f32 } else { 0.235f32 }
-    if n == SPITTER {
+    if kind == SPITTER {
         spread = 0.048
         interval = 0.16
     }
-    if n == RUNNER {
+    if kind == RUNNER {
         spread = 0.112
         interval = 0.26
     }
@@ -658,7 +674,7 @@ priv fn shoot(mut s: [f32], n: u64, human: bool) {
             damage(mut s, n, victim, if head { power * 1.8 } else { power }, true)
             return
         }
-        let amount = if n == APEX && s[BOSS] > 0.0 { 16.0f32 } else if n == BRUTE { 22.0f32 } else if n == RUNNER { 10.0f32 } else if n == SPITTER { 12.0f32 } else if n < SQUAD && hostile { 18.0f32 } else if hostile { 15.0f32 } else { 13.0f32 }
+        let amount = if n == APEX && s[BOSS] > 0.0 { 16.0f32 } else if n == BRUTE { 22.0f32 } else if kind == RUNNER { 10.0f32 } else if kind == SPITTER { 12.0f32 } else if n < SQUAD && hostile { 18.0f32 } else if hostile { 15.0f32 } else { 13.0f32 }
         emit(mut s, BODY, hx, hy, hz, victim)
         let scale = if s[SURVIVAL] > 0.0 { (0.35 + s[ROUND] * 0.05).min(1.2) } else { 1.0f32 }
         let force_level = if hostile { level(s, 0.6, 1.2, 1.45) } else { 1.0f32 }
@@ -726,28 +742,31 @@ priv fn objective(s: [f32], n: u64) -> u64 {
     }
     let plan = s[ATTACK]
     let left = plan == 1.0
+    // The sixth to eighth defenders double up on the first three posts.
+    let kind = breed(n)
+    let post = n % BREEDS
     if s[SITE] > 0.0 {
         let x = site_x(s[SITE])
         if n < SQUAD { return cell(x, 42.0) }
-        if n == SPITTER { return cell(x, 50.0) }
-        if n == STALKER { return cell(if x < 38.0 { 26.0 } else { 50.0 }, 38.0) }
+        if kind == SPITTER { return cell(x, 50.0) }
+        if kind == STALKER { return cell(if x < 38.0 { 26.0 } else { 50.0 }, 38.0) }
         if n == BRUTE { return cell(x, 46.0) }
-        return cell(x + (if n == RUNNER { -4.0f32 } else { 4.0f32 }), 38.0)
+        return cell(x + (if kind == RUNNER { -4.0f32 } else { 4.0f32 }), 38.0)
     }
     if n >= SQUAD {
         if n == APEX && s[AGE] < 7.0 { return cell(38.0, 34.0) }
-        if n == SPITTER && s[AGE] < 8.0 { return cell(if left { 26.0 } else { 50.0 }, 34.0) }
-        if n == STALKER && s[AGE] < 8.0 { return cell(if left { 6.0 } else { 70.0 }, 38.0) }
-        if n == RUNNER && s[AGE] < 5.0 { return cell(if left { 10.0 } else { 66.0 }, 30.0) }
+        if kind == SPITTER && s[AGE] < 8.0 { return cell(if left { 26.0 } else { 50.0 }, 34.0) }
+        if kind == STALKER && s[AGE] < 8.0 { return cell(if left { 6.0 } else { 70.0 }, 38.0) }
+        if kind == RUNNER && s[AGE] < 5.0 { return cell(if left { 10.0 } else { 66.0 }, 30.0) }
         return cell(site_x(plan), 42.0)
     }
     // Rotate on squad sightings, never on the attackers' hidden site choice.
     // Keep one guard on the quiet side until the charge actually goes down.
-    if s[CONTACT_A] > s[AGE] && s[CONTACT_A] >= s[CONTACT_B] && n != 2 {
-        return cell(if n == 3 { 10.0 } else { 18.0 }, if n == 1 { 42.0 } else { 46.0 })
+    if s[CONTACT_A] > s[AGE] && s[CONTACT_A] >= s[CONTACT_B] && post != 2 {
+        return cell(if post == 3 { 10.0 } else { 18.0 }, if post == 1 { 42.0 } else { 46.0 })
     }
-    if s[CONTACT_B] > s[AGE] && s[CONTACT_B] > s[CONTACT_A] && n != 1 {
-        return cell(if n == 4 { 66.0 } else { 58.0 }, if n == 2 { 42.0 } else { 46.0 })
+    if s[CONTACT_B] > s[AGE] && s[CONTACT_B] > s[CONTACT_A] && post != 1 {
+        return cell(if post == 4 { 66.0 } else { 58.0 }, if post == 2 { 42.0 } else { 46.0 })
     }
     // Guards hold the sites. One surviving bot sweeps the flank and spawn lanes.
     let point = if s[slot(0) + HP] > 0.0 && s[HUMAN] == 0.0 { 0u64 } else if s[slot(3) + HP] > 0.0 { 3u64 } else { 4u64 }
@@ -758,10 +777,10 @@ priv fn objective(s: [f32], n: u64) -> u64 {
         if leg == 2 { return cell(50.0, 22.0) }
         return cell(38.0, 38.0)
     }
-    if n == 0 { return cell(38.0, 38.0) }
-    if n == 3 { return cell(26.0, 38.0) }
-    if n == 4 { return cell(50.0, 38.0) }
-    cell(site_x(n.to_f32()), 42.0)
+    if post == 0 { return cell(38.0, 38.0) }
+    if post == 3 { return cell(26.0, 38.0) }
+    if post == 4 { return cell(50.0, 38.0) }
+    cell(site_x(post.to_f32()), 42.0)
 }
 
 // A reloading bot prefers an adjacent tile out of its opponent's sight.
@@ -806,15 +825,16 @@ priv fn scan(mut s: [f32], n: u64, human: bool) {
         }
     }
     if !human {
+        let kind = breed(n)
         let hostile = hostile_to(s, n)
         let destination = objective(s, n)
         if target >= 0.0 {
             if target != s[i + TARGET] {
-                let reaction = if n == APEX { 0.21f32 } else if n == RUNNER { 0.5f32 } else if hostile { 0.29f32 } else { 0.47f32 }
+                let reaction = if n == APEX { 0.21f32 } else if kind == RUNNER { 0.5f32 } else if hostile { 0.29f32 } else { 0.47f32 }
                 s[i + COOLDOWN] = s[i + COOLDOWN].max(if hostile { reaction * level(s, 1.9, 0.7, 0.45) } else { reaction })
             }
             let enemy = slot(target.to_u64())
-            s[CHASE + n] = s[AGE] + (if n == APEX || n == STALKER { 4.6f32 } else { 2.4f32 })
+            s[CHASE + n] = s[AGE] + (if n == APEX || kind == STALKER { 4.6f32 } else { 2.4f32 })
             s[TRAIL + n] = cell(s[enemy], s[enemy + Z]).to_f32()
         } else if hostile && s[CHASE + n] > s[AGE] && (s[CLOCK] > 10.0 || s[MATCH] > 0.0) {
             destination = s[TRAIL + n].to_u64()
@@ -839,7 +859,8 @@ priv fn bot(mut s: [f32], n: u64, dt: f32) {
     let dz = s[i + GO_Z] - s[i + Z]
     let distance = (dx * dx + dz * dz).sqrt().max(0.01)
     let hostile = hostile_to(s, n)
-    let speed = if n == APEX && s[BOSS] > 0.0 { 5.2f32 } else if n == RUNNER { 8.4f32 } else if n == BRUTE { 4.8f32 } else if n == STALKER || n == APEX { 7.2f32 } else if hostile { 6.45f32 } else { 5.6f32 }
+    let kind = breed(n)
+    let speed = if n == APEX && s[BOSS] > 0.0 { 5.2f32 } else if kind == RUNNER { 8.4f32 } else if n == BRUTE { 4.8f32 } else if kind == STALKER || n == APEX { 7.2f32 } else if hostile { 6.45f32 } else { 5.6f32 }
     let engaged = false
     if s[i + TARGET] >= 0.0 {
         let j = slot(s[i + TARGET].to_u64())
@@ -853,17 +874,17 @@ priv fn bot(mut s: [f32], n: u64, dt: f32) {
                  s[i + FZ] = z / d
                  // Only the boss sits at another height. Bots do not track a
                  // crouch, which is what makes it useful as cover.
-                 let lift = if s[BOSS] == 0.0 { 0.0f32 } else if n == APEX { -0.75f32 } else if s[i + TARGET] == 9.0 { 0.75f32 } else { 0.0f32 }
+                 let lift = if s[BOSS] == 0.0 { 0.0f32 } else if n == APEX { -0.75f32 } else if s[i + TARGET] == APEX.to_f32() { 0.75f32 } else { 0.0f32 }
                  s[i + PITCH] = lift / d.max(1.5)
                  shoot(mut s, n, false)
              }
             if d < 24.0 && s[i + RELOAD] == 0.0 && !(s[PHASE] == 1.0 && n < SQUAD && s[CLOCK] < 8.0) {
                 let strafe = (s[AGE] * 2.3 + n.to_f32()).sin()
-                let reach = if n == SPITTER { 17.0f32 } else if n == RUNNER || n == APEX { 3.5f32 } else { 7.0f32 }
+                let reach = if kind == SPITTER { 17.0f32 } else if kind == RUNNER || n == APEX { 3.5f32 } else { 7.0f32 }
                 let back = if d < reach - 2.0 { 1.0f32 } else if hostile && d > reach + 2.0 { -0.75f32 } else { 0.0f32 }
                 dx = (z * strafe - x * back) / d
                 dz = (-x * strafe - z * back) / d
-                speed = if n == STALKER || n == APEX { 5.3 } else if n == BRUTE { 2.6 } else if hostile { 4.2 } else { 3.1 }
+                speed = if kind == STALKER || n == APEX { 5.3 } else if n == BRUTE { 2.6 } else if hostile { 4.2 } else { 3.1 }
             }
         }
     }
@@ -938,7 +959,7 @@ priv fn interact(mut s: [f32], dt: f32) {
     }
 }
 
-// Two extra actor rows fit immediately before MAP. Hunters use the same
+// Two extra actor rows follow the roster. Hunters use the same
 // swept movement and tile paths as squads but only strike within reach.
 @export("rush_power")
 pub fn rush_power(mut s: [f32], choice: f32) {
@@ -1241,7 +1262,7 @@ priv fn respawn(mut s: [f32], n: u64) {
 
 @export("rush_reset")
 pub fn rush_reset(mut s: [f32], team: f32, solo: bool) {
-    for k in 0..MAP { s[k] = 0.0 }
+    for k in 0..slot(PLAYERS + 2) { s[k] = 0.0 }
     for k in WEAPON..END { s[k] = 0.0 }
     for k in DEATHS..MATCH_END { s[k] = 0.0 }
     for k in INPUT..OWNERS { s[k] = 0.0 }
@@ -1408,7 +1429,7 @@ priv fn step(mut s: [f32], dt: f32) {
         if manned(s, n) {
             enter(mut s, n)
             s[HIT] = (s[HIT] - dt).max(0.0)
-            for k in RADAR..CHASE { s[k] = (s[k] - dt).max(0.0) }
+            for k in RADAR..TIMERS { s[k] = (s[k] - dt).max(0.0) }
             s[DRIVE] = (s[DRIVE] - dt).max(0.0)
             s[MARK_TIME] = (s[MARK_TIME] - dt).max(0.0)
             s[HEAD] = (s[HEAD] - dt).max(0.0)
@@ -1435,7 +1456,11 @@ priv fn step(mut s: [f32], dt: f32) {
         s[GUARD + n] = (s[GUARD + n] - dt).max(0.0)
         if s[i + HP] > 0.0 {
             let human = manned(s, n)
-            if human { enter(mut s, n) }
+            if human {
+                enter(mut s, n)
+                s[REST + n] = (s[REST + n] - dt).max(0.0)
+                if s[REST + n] == 0.0 { s[i + HP] = (s[i + HP] + vital(s, n) * 0.2 * dt).min(vital(s, n)) }
+            }
             s[i + THINK] -= dt
             s[i + SPOTTED] = (s[i + SPOTTED] - dt).max(0.0)
             cool(mut s, i, human, dt, input(s, n, 6) > 0.0)
@@ -1471,7 +1496,7 @@ priv fn step(mut s: [f32], dt: f32) {
     if s[MATCH] > 0.0 {
         // A tie at the deadline runs on until the next kill.
         let lead = if s[4] > s[5] { BLOOD } else { GERMS }
-        if s[4].max(s[5]) >= 40.0 { finish(mut s, lead, 6.0) }
+        if s[4].max(s[5]) >= 60.0 { finish(mut s, lead, 6.0) }
         else if s[CLOCK] == 0.0 && s[4] != s[5] { finish(mut s, lead, 5.0) }
         return
     }
