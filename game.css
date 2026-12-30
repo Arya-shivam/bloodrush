@@ -136,4 +136,8 @@ dialog:has(#routeMap:not([hidden])){width:min(92vw,640px)}#routeMap{display:grid
   #callout{bottom:86px;left:40%;width:40vw}#medal{top:calc(50% + 22px)}#confirm{top:calc(50% + 24px)}
 }
 @media(max-height:590px) and (max-width:740px){#weapon{left:12px;bottom:86px}#support{left:138px}}
+/* Keep the HUD clear of notches and home bars. */
+#map,#vitals,#weapon,#touch,#feed,header{margin:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#top{margin-top:env(safe-area-inset-top)}#support,#callout{margin-bottom:env(safe-area-inset-bottom)}
+@media(max-height:590px) and (pointer:coarse),(max-height:590px) and (max-width:800px){#support{margin-left:env(safe-area-inset-left)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}#medal>div{animation:none}}

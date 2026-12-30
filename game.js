@@ -73,6 +73,12 @@ function enableSound(){
 function wake(){
   if(renderer && !request && !document.hidden)request=requestAnimationFrame(frame);
 }
+// Phones hide the browser bars once a tap allows it. iPhones only do so from
+// a Home Screen icon, where fullscreenEnabled is false.
+function fillScreen(){
+  if(touch.matches && document.fullscreenEnabled && !document.fullscreenElement)
+    document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+}
 function restart(play){
   const returning=playing && !play;
   if(dialog.open)dialog.close();
@@ -82,7 +88,7 @@ function restart(play){
   reset();
   shots.fill(0);
   resetView();last=since=frames=accumulator=0;
-  if(play){enableSound();canvas.focus({preventScroll:true});}
+  if(play){fillScreen();enableSound();canvas.focus({preventScroll:true});}
   else{
     audio?.update(0,false,false);
     if(returning)$('start').focus({preventScroll:true});
@@ -111,7 +117,7 @@ function popup(title){
 function resume(){
   if(playing && s[1]===3){restart(false);return;}
   dialog.close();last=since=frames=0;
-  if(playing){enableSound();canvas.focus({preventScroll:true});}
+  if(playing){fillScreen();enableSound();canvas.focus({preventScroll:true});}
   wake();
 }
 dialog.oncancel=e=>{e.preventDefault();resume();};
