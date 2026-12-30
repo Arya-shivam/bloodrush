@@ -2,13 +2,14 @@ import {createRenderer} from './renderer.js';
 import {createBattleAudio,loadSounds} from './battle-audio.js';
 import {tiles,cols,sites,start,squad,players,mapOffset,words,stocks,arenas,selectArena,impacts,impactCount,impactSlots,hit} from './arena.js';
 import {map,updateHUD,clearHUD,killed,rankCard,text} from './hud.js';
+import {createControls} from './controls.js';
 import {weapons,killXP,loadXP,saveXP} from './progress.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('scene'),dialog=document.querySelector('dialog');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch=matchMedia('(pointer:coarse)');
-const keys=new Set(),stick=$('stick'),knob=stick.firstElementChild;
+const keys=new Set(),firing=new Set(),stick=$('stick'),knob=stick.querySelector('i');
 const stepTime=1/60;
 const rewards=$('rewards').children;
 let solo=false,survival=false,xp=loadXP(),earned=0,crouching=false;
@@ -26,7 +27,7 @@ let time=0,last=0,accumulator=0,request=0,scale=1,frames=0,since=0,slow=0,fast=0
 $('blur').checked=!reduced;
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value));}
 function resetInput(){
-  keys.clear();left=right=null;stick.hidden=true;moveX=moveZ=ads=0;
+  keys.clear();firing.clear();left=right=null;stick.hidden=true;moveX=moveZ=ads=0;
   shoot=tapShot=zoom=hold=reload=sprinting=crouching=false;
   pressed('aim',false);pressed('sprint',false);
 }
@@ -88,7 +89,7 @@ function restart(play){
   reset();
   shots.fill(0);
   resetView();last=since=frames=accumulator=0;
-  if(play){fillScreen();enableSound();canvas.focus({preventScroll:true});}
+  if(play){fillScreen();controls.sense();enableSound();canvas.focus({preventScroll:true});}
   else{
     audio?.update(0,false,false);
     if(returning)$('start').focus({preventScroll:true});
@@ -117,10 +118,10 @@ function popup(title){
 function resume(){
   if(playing && s[1]===3){restart(false);return;}
   dialog.close();last=since=frames=0;
-  if(playing){fillScreen();enableSound();canvas.focus({preventScroll:true});}
+  if(playing){fillScreen();controls.sense();enableSound();canvas.focus({preventScroll:true});}
   wake();
 }
-dialog.oncancel=e=>{e.preventDefault();resume();};
+dialog.oncancel=e=>{e.preventDefault();if(!controls.finish())resume();};
 $('continue').onclick=()=>playing && s[1]===3?restart(true):resume();
 $('quit').onclick=()=>restart(false);
 $('close').onclick=resume;
@@ -216,7 +217,8 @@ canvas.onpointerdown=e=>{
   }
   canvas.setPointerCapture(e.pointerId);
   const drag={id:e.pointerId,x:e.clientX,y:e.clientY};
-  if(e.clientX<innerWidth*.46 && !left){
+  const across=e.clientX/innerWidth;
+  if((controls.mirror?1-across:across)<.46 && !left){
     left=drag;stick.hidden=false;stick.style.left=`${drag.x}px`;stick.style.top=`${drag.y}px`;
     knob.style.transform='none';
   }else if(!right)right=drag;
@@ -226,7 +228,7 @@ canvas.onpointermove=e=>{
     const x=e.clientX-left.x,z=left.y-e.clientY,r=Math.max(45,Math.hypot(x,z));
     moveX=x/r;moveZ=z/r;knob.style.transform=`translate(${36*moveX}px,${-36*moveZ}px)`;
   }else if(right?.id===e.pointerId){
-    look(e.clientX-right.x,e.clientY-right.y,.006);
+    look(e.clientX-right.x,e.clientY-right.y,.006*controls.cfg.look);
     right.x=e.clientX;right.y=e.clientY;
   }
 };
@@ -251,14 +253,30 @@ window.addEventListener('mouseup',e=>{
   if(e.button===0)shoot=false;
   if(e.button===2)zoom=false;
 });
-const held={fire:v=>{shoot=v;tapShot||=v;},use:v=>{hold=v;},crouch:v=>{crouching=v;}};
+const controls=createControls({
+  look,active:()=>playing && !dialog.open && s[start(team*squad)+4]>0,aiming:()=>zoom,
+  preview:()=>updateHUD(s,{index:team*squad,vp:new Float32Array(16),ads:0,reduced},time,true)
+});
+function trigger(id,v){
+  if(v)firing.add(id);else firing.delete(id);
+  shoot=firing.size>0;tapShot||=v;
+}
+const held={fire:v=>trigger('fire',v),fire2:v=>trigger('fire2',v),use:v=>{hold=v;},crouch:v=>{crouching=v;}};
 for(const id in held){
-  const el=$(id);
+  const el=$(id),gun=id.startsWith('fire');
+  let drag=null;
   el.onpointerdown=e=>{
     el.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY};
     held[id](true);
   };
-  el.onlostpointercapture=()=>held[id](false);
+  // The thumb on the trigger also steers the view.
+  if(gun)el.onpointermove=e=>{
+    if(drag?.id!==e.pointerId || !controls.cfg.drag)return;
+    look(e.clientX-drag.x,e.clientY-drag.y,.006*controls.cfg.look);
+    drag.x=e.clientX;drag.y=e.clientY;
+  };
+  el.onlostpointercapture=()=>{drag=null;held[id](false);};
 }
 $('aim').onclick=()=>{zoom=!zoom;pressed('aim',zoom);};
 $('sprint').onclick=()=>{sprinting=!sprinting;pressed('sprint',sprinting);};

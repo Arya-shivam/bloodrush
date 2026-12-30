@@ -185,6 +185,7 @@ function streak(s){
     state:active?k?`${Math.ceil(active)}s`:`${Math.ceil(active)}s · ${Math.ceil(s[1372])}`:`${need} ${need>1?'kills':'kill'}`
   });
 }
+const reloadPad=$('reload').querySelector('.ring');
 let nextRadar=0;
 export function updateHUD(s,v,time,first){
   const index=v.index,player=s[0]*squad,i=start(index),p=start(player);
@@ -213,6 +214,8 @@ export function updateHUD(s,v,time,first){
   text('gunState',loading?'Reloading':low?'Low ammo':own?weapons[s[1347]]?.name ?? 'Minigun':'Bio-Rifle');
   $('weapon').classList.toggle('low',!!low);
   $('weapon').classList.toggle('loading',loading>0);
+  $('reload').classList.toggle('hot',low);
+  reloadPad.style.strokeDasharray=`${loading?Math.round(100-100*loading/(own?s[1349]:1.65)):0} 100`;
   icon($('gun'),`#gun${own?s[1347]:0}`);
   if($('mag').dataset.rounds!==String(rounds)){
     $('mag').dataset.rounds=rounds;

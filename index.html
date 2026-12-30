@@ -110,14 +110,15 @@
     <div id="callout"><span id="hint" role="status"></span><progress id="work" aria-label="Charge interaction" hidden max="1"></progress></div>
     <div id="vitals" class="plate"><svg class="emblem"><use href="#i-blood"/></svg><span id="role"></span><strong id="health"></strong><div id="bar"><i></i><i></i></div></div>
     <div id="weapon" class="plate"><span id="gunState">Bio-rifle</span><svg id="gun"><use href="#gun0"/></svg><div><strong id="ammo"></strong><b id="capacity"></b></div><div id="mag"><i></i></div></div>
-    <div id="stick"><i></i></div>
+    <div id="stick"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="56"/><circle cx="60" cy="60" r="43" stroke-dasharray="3 6"/><path d="M53 13l7-7 7 7M53 107l7 7 7-7M13 53l-7 7 7 7M107 53l7 7-7 7"/></svg><i></i></div>
     <div id="touch">
-      <button id="sprint"><svg><use href="#i-sprint"/></svg>Sprint</button>
-      <button id="use"><svg><use href="#i-use"/></svg>Use</button>
-      <button id="reload"><svg><use href="#i-reload"/></svg>Reload</button>
-      <button id="aim"><svg><use href="#i-aim"/></svg>Aim</button>
-      <button id="crouch"><svg><use href="#i-crouch"/></svg>Crouch</button>
-      <button id="fire"><svg><use href="#i-fire"/></svg>Fire</button>
+      <button id="sprint" class="pad"><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-sprint"/></svg>Sprint</button>
+      <button id="use" class="pad"><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-use"/></svg>Use</button>
+      <button id="reload" class="pad"><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-reload"/></svg>Reload</button>
+      <button id="aim" class="pad"><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-aim"/></svg>Aim</button>
+      <button id="crouch" class="pad"><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-crouch"/></svg>Crouch</button>
+      <button id="fire" class="pad"><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-fire"/></svg>Fire</button>
+      <button id="fire2" class="pad" aria-label="Second fire" hidden><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-fire"/></svg>Fire</button>
     </div>
   </section>
   <footer><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>X</kbd> Crouch / Slide</span><span><kbd>R</kbd> Reload</span><span><kbd>E</kbd> Plant / Defuse</span><span><kbd>Q</kbd> Support</span><span><kbd>G</kbd> Streak</span><span><kbd>C</kbd> Camera</span></footer>
@@ -149,7 +150,7 @@
       <p>Use 1–4 or tap a ready reward. Q deploys the highest ready tier. Your weapon hits and unused rewards carry across rounds. The cycle repeats every 16 hits.</p>
       <p>4 hits: scan for 6 seconds. 8: send two WBCs or spores for 14 seconds. 12: absorb 60 damage. 16: fire faster and reload twice as fast for 10 seconds.</p>
       <p>Move with WASD, sprint with Shift. Hold X to crouch, or press it while sprinting to slide. Click the arena to capture the mouse. Left-click to fire, right-click to aim, R to reload. Arrow keys also turn, F fires. C changes camera. M opens the map. Esc pauses and releases the mouse.</p>
-      <p>On touch, drag left to move and right to look. Hold Use at a site. Tap Aim or Sprint to toggle.</p>
+      <p>On touch, drag left to move and right to look. Hold Fire and slide to shoot and turn with one thumb. Hold Use at a site. Tap Aim or Sprint to toggle. Settings has button layouts, a layout editor and gyroscope aiming.</p>
       <p><strong>Full screen on iPhone.</strong> In Safari, tap Share, then Add to Home Screen, and open Bloodrush from its icon.</p>
     </div>
     <div id="settings">
@@ -158,6 +159,18 @@
       <label>Graphics<select id="quality"><option value="auto">Auto · fits your screen</option><option value="high">Best graphics</option><option value="low">Best performance</option></select></label>
       <label>Motion blur<input type="checkbox" id="blur" checked></label>
       <label>Show frame rate<input type="checkbox" id="showfps"></label>
+      <div id="touchSettings">
+        <h3>Touch controls</h3>
+        <label>Layout<select id="layout"><option value="classic">Classic</option><option value="claw">Claw · two triggers</option><option value="left">Left-handed</option><option value="custom">Custom</option></select></label>
+        <div class="actions"><button id="edit" class="secondary" hidden>Edit buttons</button></div>
+        <label>Slide Fire to look<input type="checkbox" id="dragLook"></label>
+        <label>Look sensitivity<span class="slide"><input type="range" id="lookSpeed" min="0.4" max="2.5" step="0.05"><output></output></span></label>
+        <label>Gyroscope<select id="gyro"><option value="off">Off</option><option value="aim">While aiming</option><option value="always">Always</option></select></label>
+        <p id="gyroNote" role="status" hidden></p>
+        <label id="gyroRow">Gyro sensitivity<span class="slide"><input type="range" id="gyroSpeed" min="0.5" max="4" step="0.05"><output></output></span></label>
+        <label>Button size<span class="slide"><input type="range" id="padSize" min="0.8" max="1.25" step="0.05"><output></output></span></label>
+        <label>Button opacity<span class="slide"><input type="range" id="padAlpha" min="0.35" max="1" step="0.05"><output></output></span></label>
+      </div>
     </div>
     <div id="routeMap" hidden>
       <svg viewBox="20 0 220 490" aria-hidden="true">
@@ -193,6 +206,12 @@
     </div>
     <div id="report"></div>
     <div class="actions"><button class="primary" id="continue"></button><button class="secondary" id="quit">Main menu</button></div>
+    <div id="editor" hidden>
+      <strong>Drag any button to move it</strong>
+      <label>Size<input type="range" id="padScale" min="0.7" max="1.6" step="0.05"></label>
+      <label>Second Fire<input type="checkbox" id="second"></label>
+      <div class="actions"><button id="editReset" class="secondary">Reset</button><button id="editDone" class="primary">Done</button></div>
+    </div>
   </dialog>
   <script type="module" src="game.js"></script>
 </body>
