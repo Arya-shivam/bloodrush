@@ -1,10 +1,10 @@
-import {tiles,cols,rows,size,sites,start,names,squad,players,difficulty,rewards,stocks,effects} from './arena.js';
+import {tiles,cols,rows,size,sites,start,names,squad,players,difficulty,rewards,stocks,effects,match,deaths,wait,guard} from './arena.js';
 import {weapons,rankOf,killXP} from './progress.js';
 
 const $=id=>document.getElementById(id);
 const blood='#ff7b82',germs='#c8ff81',siteColors=['#ffc070','#81f3ff'];
 const hazards=['','Gust','Neural surge','Acid'];
-const reasons=['','Squad eliminated','Charge defused','Charge detonated','Time expired'];
+const reasons=['','Squad eliminated','Charge defused','Charge detonated','Time expired','Time is up','Kill limit reached'];
 const [trail,health]=$('bar').children;
 const magazine=$('mag').firstElementChild;
 const touch=matchMedia('(pointer:coarse)');
@@ -73,7 +73,7 @@ function radar(id){
   const base=document.createElement('canvas');
   base.width=canvas.width;base.height=canvas.height;
   const bg=base.getContext('2d'),unit=base.width/(cols*size),height=rows*size;
-  let drawn,survival;
+  let drawn,open;
   bg.scale(unit,unit);
   function paint(){
     bg.fillStyle='#130e17';bg.fillRect(0,0,cols*size,height);
@@ -81,7 +81,7 @@ function radar(id){
     for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){
       if(tiles[z][x]!=='#')bg.fillRect(x*size,(rows-1-z)*size,size,size);
     }
-    if(survival)return;
+    if(open)return;
     bg.textAlign='center';bg.textBaseline='middle';bg.font='bold 6px Arial';
     for(let j=0;j<2;j++){
       const {x,z,name}=sites[j];
@@ -91,7 +91,8 @@ function radar(id){
     }
   }
   return (s,index)=>{
-    if(drawn!==tiles || survival!==s[1344]){drawn=tiles;survival=s[1344];paint();}
+    const free=s[1344] || s[match];
+    if(drawn!==tiles || open!==free){drawn=tiles;open=free;paint();}
     ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(base,0,0);
     ctx.setTransform(unit,0,0,-unit,0,canvas.height);
     if(s[1365] || s[1366]){
@@ -127,6 +128,7 @@ function radar(id){
 const small=radar('radar'),large=radar('largeRadar');
 function goal(s){
   if(s[1344])return s[1352]?`Mutated Apex · ${Math.ceil(s[start(players-1)+4])} HP`:'Clear every virus';
+  if(s[match])return s[3]?'Eliminate the enemy squad':'Tied · Next kill wins';
   if(s[6])return `${s[0]?'Protect':'Defuse'} the charge · ${sites[s[6]-1].name}`;
   return s[0]?`Plant at A or B · Squad to ${sites[s[18]-1].name}`:'Defend A and B';
 }
@@ -186,17 +188,29 @@ function streak(s){
   });
 }
 const reloadPad=$('reload').querySelector('.ring');
-let nextRadar=0;
+// Kills, deaths and ratio for everyone who has fought, best first.
+export function scoreboard(s){
+  const human=s[0]*squad,rows=[];
+  for(let n=0;n<players;n++){
+    const i=start(n),k=s[i+11],d=s[deaths+n];
+    if(s[i+4]>0 || k || d)rows.push({n,k,d});
+  }
+  rows.sort((a,b)=>b.k-a.k || a.d-b.d);
+  return `<table><thead><tr><th>Fighter</th><th>Kills</th><th>Deaths</th><th>K:D</th></tr></thead><tbody>${rows.map(({n,k,d},place)=>
+    `<tr class="${n<squad?'blood':'germs'}${n===human?' you':''}"><td>${glyph(n<squad?'blood':'germ')}${names[n]}${n===human?' <em>You</em>':''}${!place && k?' <em class="mvp">MVP</em>':''}</td><td>${k}</td><td>${d}</td><td>${(k/Math.max(1,d)).toFixed(2)}</td></tr>`).join('')}</tbody></table>`;
+}
+let nextRadar=0,nextBoard=0;
 export function updateHUD(s,v,time,first){
   const index=v.index,player=s[0]*squad,i=start(index),p=start(player);
   const active=s[1]<2,alive=s[p+4]>0,site=s[6],seconds=Math.ceil(s[3]);
   if(time>=nextRadar){small(s,index);nextRadar=time+.065;}
+  if(!$('board').hidden && time>=nextBoard){$('board').innerHTML=scoreboard(s);nextBoard=time+.25;}
   text('bs',s[4]);text('gs',s[5]);
   const wave=s[1344],shown=wave?Math.floor(s[10]):seconds;
   text('clock',`${Math.floor(shown/60)}:${String(shown%60).padStart(2,'0')}`);
   $('clock').classList.toggle('blood',!wave && (seconds<=10 || !!site));
   $('hud').classList.toggle('survival',!!wave);
-  text('round',wave?`Wave ${s[9]}${s[1352]?' · Boss':''}`:`Round ${s[9]} · ${s[40]?'1v5':'5v5'} · First to 3`);
+  text('round',wave?`Wave ${s[9]}${s[1352]?' · Boss':''}`:s[match]?'Deathmatch · First to 40':`Round ${s[9]} · ${s[40]?'1v5':'5v5'} · First to 3`);
   text('objective',active?goal(s):'');
   const now=performance.now();
   while(feed[0]?.ends<now)feed.shift().row.remove();
@@ -250,7 +264,7 @@ export function updateHUD(s,v,time,first){
   let near='';
   for(let j=0;j<2;j++){
     const {x,z,name}=sites[j];
-    if(!active || wave || (site && site!==j+1)){markers[j].hidden=true;continue;}
+    if(!active || wave || s[match] || (site && site!==j+1)){markers[j].hidden=true;continue;}
     mark(markers[j],v.vp,x,2.75,z);
     if((s[p]-x)**2+(s[p+1]-z)**2<=17.64)near=name;
   }
@@ -274,8 +288,10 @@ export function updateHUD(s,v,time,first){
   let hint='';
   if(working)hint=`${s[7]===player?'You':names[s[7]]} · ${site?'Defusing':'Planting'} ${sites[s[13]-1].name}`;
   else if(alive && (s[1366] || s[1365]) && Math.abs(s[p+1]-s[1367])<s[1368])hint=`${hazards[s[1345]]} ${s[1365]?'active':'incoming'} · Leave the lane`;
+  else if(!alive && s[match])hint=`Respawn in ${Math.max(1,Math.ceil(s[wait+player]))}`;
   else if(!alive)hint=index===player?'Squad down · Charge live':`Spectating ${names[index]}`;
   else if(near && !!site!==!!s[0])hint=`Hold ${touch.matches?'Use':'E'} to ${site?'defuse':'plant'} at ${near}`;
+  else if(s[guard+player]>0)hint='Spawn protection · Firing ends it';
   else if(loading)hint='Reloading';
   else if(low)hint=touch.matches?'Tap reload':'R · Reload';
   else if(!first && v.first)hint='Close cover · First person';

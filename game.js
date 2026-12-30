@@ -1,7 +1,7 @@
 import {createRenderer} from './renderer.js';
 import {createBattleAudio,loadSounds} from './battle-audio.js';
-import {tiles,cols,sites,start,squad,players,mapOffset,words,stocks,arenas,selectArena,impacts,impactCount,impactSlots,hit} from './arena.js';
-import {map,updateHUD,clearHUD,killed,rankCard,text} from './hud.js';
+import {tiles,cols,sites,start,squad,players,mapOffset,words,stocks,arenas,selectArena,impacts,impactCount,impactSlots,hit,level,match} from './arena.js';
+import {map,updateHUD,clearHUD,killed,rankCard,scoreboard,text} from './hud.js';
 import {createControls} from './controls.js';
 import {weapons,killXP,loadXP,saveXP} from './progress.js';
 
@@ -12,7 +12,7 @@ const touch=matchMedia('(pointer:coarse)');
 const keys=new Set(),firing=new Set(),stick=$('stick'),knob=stick.querySelector('i');
 const stepTime=1/60;
 const rewards=$('rewards').children;
-let solo=false,survival=false,xp=loadXP(),earned=0,crouching=false;
+let mode='siege',solo=false,survival=false,xp=loadXP(),earned=0,crouching=false;
 let sim,ptr,s,renderer,audio,context,sounds;
 // Aim climb and sideways drift per round, in radians, by weapon id.
 const recoil=[[.0125,.0042],[.0078,.0056],[.047,.012],[.058,.01],[.038,.012],[0,0],[.0046,.0058]];
@@ -38,6 +38,7 @@ function resetView(){
 // The simulation reads its match options from the shared block on reset.
 function reset(){
   s[1344]=+survival;s[1345]=$('arena').selectedIndex;s[1346]=$('loadout').selectedIndex;
+  s[level]=$('level').selectedIndex;s[match]=+(mode==='versus');
   sim.rush_reset(ptr,words,team,+solo);
 }
 function loadArena(){
@@ -56,15 +57,22 @@ function showProgress(){
   });
 }
 function award(points){xp+=points;earned+=points;saveXP(xp);}
+const modes={
+  siege:['5 vs 5',''],
+  versus:['Deathmatch','Respawn after every death and keep fighting. First squad to 40 kills wins.'],
+  solo:['1 vs 5','One defender. Five viruses. Hold both sites alone or defuse the charge.'],
+  survival:['Survival','Endless waves. Health refills between them. A giant Apex arrives every fifth wave.']
+};
 const defendBrief=$('brief').textContent;
-function choose(value,challenge=false,waves=false){
-  team=value;solo=challenge || waves;survival=waves;
+function choose(value){
+  mode=value;survival=mode==='survival';solo=mode==='solo' || survival;
+  team=solo?0:$('side').selectedIndex;
   if(s){reset();wake();}
-  pressed('blood',!team && !solo);pressed('germs',!!team);pressed('solo',challenge);pressed('survival',waves);
-  $('format').textContent=waves?'Survival':solo?'1 vs 5':'5 vs 5';
-  $('brief').textContent=waves?'Endless waves. Health refills between them. A giant Apex arrives every fifth wave.':
-    solo?'One defender. Five viruses. Hold both sites alone or defuse the charge.':
-    team?'Breach the body. Plant an infection charge at A or B and defend it until detonation.':defendBrief;
+  for(const id in modes)pressed(id,id===mode);
+  $('side').disabled=solo;
+  const [format,brief]=modes[mode];
+  $('format').textContent=format;
+  $('brief').textContent=brief || (team?'Breach the body. Plant an infection charge at A or B and defend it until detonation.':defendBrief);
 }
 function enableSound(){
   if(!sound || !window.AudioContext)return;
@@ -99,6 +107,7 @@ function restart(play){
 function popup(title){
   if(dialog.open)return;
   const finished=title==='Match over';
+  board(false);
   resetInput();
   $('heading').textContent=finished?(survival?'Overrun':s[2]===team?'Victory':'Defeat'):title;
   $('instructions').hidden=title!=='How to play';
@@ -107,7 +116,7 @@ function popup(title){
   if(!$('routeMap').hidden)map(s,watch);
   const stats=survival?[['Wave',s[9]]]:[['Blood',s[4]],['Germs',s[5]]];
   stats.push(['Kills',s[start(team*squad)+11]],['XP',`+${earned}`]);
-  $('report').innerHTML=finished?`<div class="stats">${stats.map(([k,n])=>`<span class="plate"><b>${n}</b>${k}</span>`).join('')}</div>${rankCard(xp)}`:'';
+  $('report').innerHTML=finished?`<div class="stats">${stats.map(([k,n])=>`<span class="plate"><b>${n}</b>${k}</span>`).join('')}</div>${rankCard(xp)}${scoreboard(s)}`:'';
   dialog.className=finished?survival || s[2]!==team?'lost':'won':'';
   $('continue').textContent=finished?'Play again':playing?'Resume':'Back';
   $('quit').hidden=!playing;
@@ -125,10 +134,15 @@ dialog.oncancel=e=>{e.preventDefault();if(!controls.finish())resume();};
 $('continue').onclick=()=>playing && s[1]===3?restart(true):resume();
 $('quit').onclick=()=>restart(false);
 $('close').onclick=resume;
-$('blood').onclick=()=>choose(0);
-$('germs').onclick=()=>choose(1);
-$('solo').onclick=()=>choose(0,true);
-$('survival').onclick=()=>choose(0,false,true);
+for(const id in modes)$(id).onclick=()=>choose(id);
+$('side').onchange=()=>choose(mode);
+try{$('level').value=localStorage.getItem('bloodrush:level') ?? '1';}catch{}
+$('level').onchange=()=>{
+  try{localStorage.setItem('bloodrush:level',$('level').value);}catch{}
+  reset();wake();
+};
+function board(open){$('board').hidden=!open;}
+$('scores').onclick=$('board').onclick=()=>board($('board').hidden);
 $('arena').onchange=()=>{loadArena();reset();wake();};
 $('loadout').onchange=()=>{reset();wake();};
 $('start').onclick=()=>restart(true);
@@ -165,6 +179,7 @@ window.addEventListener('keydown',e=>{
   }
   if(!e.repeat && e.code==='KeyC')$('camera').click();
   if(!playing)return;
+  if(e.code==='Tab'){e.preventDefault();board(true);return;}
   if(e.code==='Escape'){
     e.preventDefault();if(!e.repeat)popup('Paused');return;
   }
@@ -181,7 +196,7 @@ window.addEventListener('keydown',e=>{
   }
   keys.add(e.code);
 });
-window.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Tab')board(false);});
 function look(dx,dy,sensitivity){
   const amount=sensitivity*(1-(s[1347]===3?.76:.46)*ads);
   yaw+=dx*amount;pitch=Math.max(-1.22,Math.min(1.22,pitch-dy*amount));
@@ -296,7 +311,7 @@ $('streak').onclick=()=>{
   if(sound && audio && bank!==s[1369]+s[1370]+s[1371])audio.deploy();
 };
 
-const shots=new Float32Array(players);
+const shots=new Float32Array(players),fallen=new Uint8Array(players);
 function heard(x,z){
   const i=start(watch),dx=x-s[i],dz=z-s[i+1],d=Math.hypot(dx,dz);
   return [(dx*s[i+3]-dz*s[i+2])/Math.max(1,d),d];
@@ -354,6 +369,15 @@ function tick(){
     if(prize)text('prize',`+${prize} XP`);
   }
   if(s[9]!==round){resetView();shots.fill(0);return;}
+  for(let n=0;n<players;n++){
+    const up=s[start(n)+4]>0;
+    if(up && fallen[n])renderer.fx.revive(n);
+    fallen[n]=+!up;
+  }
+  if(!hp && s[p+4]>0){
+    // Back in the fight: look the way the simulation faced us.
+    watch=team*squad;yaw=Math.atan2(s[p+2],s[p+3]);pitch=climb=drift=debt=0;
+  }
   if(s[p+20]>fired)kick(weapon);
   resolve(s[21]>hits || s[27]>strike);
   if(!s[start(watch)+4]){

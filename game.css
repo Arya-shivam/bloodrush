@@ -34,10 +34,10 @@ p{font-size:clamp(17px,1.35vw,24px);line-height:1.45;color:#eddadc;margin:0}p st
 #teams svg{width:27px;height:27px}#teams span{font-size:22px;color:white}
 #teams button[aria-pressed=true]{--edge:currentColor;color:var(--tone);transform:translateY(-3px)}
 #teams button[aria-pressed=true]::after{background:linear-gradient(#0000,color-mix(in srgb,var(--tone) 42%,#0000)),#150a11}
-#blood{--tone:#ff8790}#germs{--tone:var(--lime)}#solo{--tone:var(--gold)}#survival{--tone:#d8b6ff}
-#setup{display:flex;margin-bottom:10px}
+#siege{--tone:#ff8790}#versus{--tone:#ffa05c}#solo{--tone:var(--gold)}#survival{--tone:#d8b6ff}
+#setup{display:grid;grid-template-columns:repeat(6,1fr);margin-bottom:12px}#setup label{grid-column:span 2}#setup label:nth-child(n+4){grid-column:span 3}select:disabled{opacity:.45;cursor:default}
 #setup label{flex:1;min-width:0;flex-direction:column;align-items:stretch;gap:4px;padding:0;border:0;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#cfeef2}
-select{padding:8px;background:#0d0c15;border:1px solid #fff4;border-bottom:2px solid var(--ice);border-radius:0}#setup select{width:100%;min-height:40px;padding:8px 3px;font-size:13px;text-overflow:ellipsis}#setup label:last-child{flex:1.2}
+select{padding:8px;background:#0d0c15;border:1px solid #fff4;border-bottom:2px solid var(--ice);border-radius:0}#setup select{width:100%;min-height:40px;padding:8px 3px;font-size:13px;text-overflow:ellipsis}
 .actions button{flex:1;min-height:clamp(50px,6.8vh,64px);padding:0 14px;font-size:17px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
 .actions .primary{--edge:#ffa3ab;--face:linear-gradient(#ff3c51,#c30f28)}.actions .secondary{--edge:#81f3ff99}
 @media(hover:hover){.primary:hover{--face:linear-gradient(#ff6676,#de1934)}:is(.secondary,.icon,#teams button,#map):hover{--edge:var(--ice)}.actions button:hover{transform:translateY(-2px)}}
@@ -118,6 +118,7 @@ dialog:has(#routeMap:not([hidden])){width:min(92vw,640px)}#routeMap{display:grid
 @keyframes medal{0%{transform:scale(1.7);opacity:0}9%{transform:scale(.94);opacity:1}14%,82%{transform:none;opacity:1}100%{transform:translateY(-12px);opacity:0}}
 
 @media(max-width:1100px){#vitals,#weapon{width:176px}#gun{width:66px;height:22px}#health,#ammo{font-size:36px}.skill{width:68px;font-size:11px}#support{gap:8px}#rewards{gap:2px}}
+@media(max-height:860px) and (min-aspect-ratio:4/5){h1{font-size:min(12.5vw,15vh)}#teams{margin:14px 0 10px}#teams button{min-height:74px}#menu{top:50%}}
 @media(max-height:680px){.rank{margin-bottom:9px}#teams button{min-height:66px;padding:6px 4px}#teams svg{width:21px;height:21px}h1{font-size:min(12vw,17vh)}}
 /* Thumb layout: round action buttons sit under the right thumb. */
 @media(pointer:coarse),(max-width:800px){
@@ -132,7 +133,7 @@ dialog:has(#routeMap:not([hidden])){width:min(92vw,640px)}#routeMap{display:grid
 }
 @media(max-width:680px){body[data-mode=play] #tools{display:grid;grid-template-columns:repeat(2,36px)}body[data-mode=play] #full{display:none}#map{width:24vw;font-size:9px}#feed{top:calc(3vh + 135px)}
   #scores{display:grid;grid-template-columns:1fr auto 1fr;gap:3px}#clock{order:2}#bs{order:1}#gs{order:3}#crew0{order:4}#crew1{order:6}#round{max-width:46vw;margin-inline:auto}#objective{max-width:46vw;margin-inline:auto}#scores::after{content:"";order:5}.crew{width:62px;gap:1px}.crew i{width:11.6px;height:13px}.crew svg{width:8px;height:8px}#clock{min-width:0}}
-@media(max-aspect-ratio:4/5) and (max-width:800px){#vitals,#weapon{left:10px;right:auto;bottom:12px}#weapon{bottom:89px}#callout{bottom:calc(98px + 152px*var(--scale))}#medal{top:calc(50% - 118px)}#setup label:last-child{flex:1.45}}
+@media(max-aspect-ratio:4/5) and (max-width:800px){#vitals,#weapon{left:10px;right:auto;bottom:12px}#weapon{bottom:89px}#callout{bottom:calc(98px + 152px*var(--scale))}#medal{top:calc(50% - 118px)}}
 @media(max-width:380px){#teams button{font-size:10px}#setup select{font-size:12px}}
 @media(max-aspect-ratio:4/5){#shade{background:linear-gradient(#12020a88,transparent 18%,#10030a44 35%,#120208dc 59%,#0b0006 100%)}#menu{left:6vw;top:auto;bottom:5%;transform:none}h1{font-size:20vw}p{font-size:16px}.eyebrow{font-size:11px;gap:8px}#teams,.actions,#setup{gap:6px}#teams span{font-size:19px}#teams button{font-size:11px}.actions button{font-size:15px}#routeMap .eyebrow{letter-spacing:0}#routeMap p{font-size:12px}}
 @media(max-height:590px){
@@ -146,6 +147,13 @@ dialog:has(#routeMap:not([hidden])){width:min(92vw,640px)}#routeMap{display:grid
   #callout{bottom:86px;left:40%;width:40vw}#medal{top:calc(50% + 22px)}#confirm{top:calc(50% + 24px)}
 }
 @media(max-height:590px) and (max-width:740px){#weapon{left:12px;bottom:86px}#support{left:138px}}
+/* Scoreboard, live and in the match report */
+#scores{pointer-events:auto;cursor:pointer}#board{z-index:2;left:50%;top:max(118px,19vh);transform:translateX(-50%);width:min(520px,94vw);padding:10px 14px;background:var(--ink);border:1px solid var(--ice);pointer-events:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}dialog table{margin-top:18px}
+th{padding:4px 6px;font-size:12px;color:#b9cbd1;text-align:right}td{padding:5px 6px;text-align:right;color:white;border-top:1px solid #ffffff1c;font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}td:first-child{display:flex;align-items:center;gap:8px;color:inherit}td svg{width:15px;height:15px}
+.you{background:#81f3ff24}em{padding:1px 6px;font-size:11px;font-style:normal;color:#0a0a12;background:var(--ice)}.mvp{background:var(--gold)}
+@media(max-height:590px){#setup{grid-template-columns:repeat(5,1fr);gap:6px;width:min(500px,75vw)}#setup label:nth-child(n){grid-column:auto}#board{top:8px;width:min(420px,58vw);padding:4px 12px}#board td{padding:3px 6px}#board table{font-size:13px}}
+
 /* Keep the HUD clear of notches and home bars. */
 #map,#vitals,#weapon,#feed,header{margin:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #top{margin-top:env(safe-area-inset-top)}#support,#callout{margin-bottom:env(safe-area-inset-bottom)}

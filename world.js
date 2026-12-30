@@ -1,4 +1,4 @@
-import { arenas, tiles, cols, rows, size, sites } from './arena.js';
+import { arenas, tiles, cols, rows, size, sites, match } from './arena.js';
 import { program } from './gl.js';
 
 const { sin, cos, PI, sqrt, min, max, floor, ceil } = Math;
@@ -821,7 +821,7 @@ export function createWorld(gl, gain) {
     const time = view.reduced ? 0 : view.time;
     const phase = organ && (s[1365] ? 2 : s[1366] ? 1 : 0);
     gl.useProgram(body.p);
-    gl.uniform1i(body.u.siege, s[1344] === 0);
+    gl.uniform1i(body.u.siege, s[1344] === 0 && !s[match]);
     gl.uniform3f(body.u.hazard, phase, s[1367], s[1368]);
     gl.uniformMatrix4fv(body.u.vp, false, vp);
     gl.uniform3f(body.u.eye, x, y, z);

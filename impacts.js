@@ -278,7 +278,7 @@ export function createImpacts(gl,gain,view){
     jolt:new Float32Array(2*players),wounds:new Float32Array(16*players),
     tinks:[],
     lamp,jar:force=>{shake=min(1.2,shake+force);},crumble,
-    clear,event,shot,update,stain:drawStains,solid:drawSolid,smoke:drawSmoke
+    clear,event,revive,shot,update,stain:drawStains,solid:drawSolid,smoke:drawSmoke
   };
   const woundSlot=new Uint8Array(players);
   let shake=0,lurch=0,lurchSpeed=0;
@@ -365,6 +365,11 @@ export function createImpacts(gl,gain,view){
   }
   function rattle(x,z,force){
     shake=min(1.2,shake+force/(1+.045*((x-view.x)**2+(z-view.z)**2)));
+  }
+
+  // A respawned fighter is whole again.
+  function revive(n){
+    fx.burst[n]=fx.jolt[2*n]=fx.jolt[2*n+1]=0;fx.wounds.fill(0,16*n,16*n+16);
   }
 
   function event(s,e){

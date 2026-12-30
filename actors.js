@@ -1,4 +1,4 @@
-import { sites, start, squad as squadSize, players } from './arena.js';
+import { sites, start, squad as squadSize, players, guard } from './arena.js';
 import { program } from './gl.js';
 import { roomLight } from './world.js';
 
@@ -948,7 +948,8 @@ export function createActors(gl,gain) {
       const phase=(reduced?0:time)+id*1.872;
       const sway=alive && !reduced?sin(phase*3.1):0;
       const shot=alive && !(controlled && s[1347]===5)?s[i+7]/.105:0;
-      const hurt=s[i+8]/.28;
+      // Spawn protection flickers so a wasted shot explains itself.
+      const hurt=alive && s[guard+id]>0?.45+.4*sin(s[guard+id]*22):s[i+8]/.28;
       const glide=alive && !reduced?.026:0;
       bank[2*id]+=((dx*s[i+9]+dz*s[i+10])*glide-bank[2*id])*follow;
       bank[2*id+1]+=((dx*s[i+10]-dz*s[i+9])*glide-bank[2*id+1])*follow;

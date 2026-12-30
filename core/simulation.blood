@@ -124,6 +124,14 @@ priv const BLOW_Z: u64 = 1381
 priv const BLOW: u64 = 1382
 priv const COUNT: u64 = 1383
 priv const EVENTS: u64 = 1384
+// Match block after the impact ring. The host writes LEVEL and MATCH before
+// rush_reset; then come deaths, respawn waits and spawn protection per actor.
+priv const LEVEL: u64 = 1640
+priv const MATCH: u64 = 1641
+priv const DEATHS: u64 = 1650
+priv const WAIT: u64 = 1660
+priv const GUARD: u64 = 1670
+priv const MATCH_END: u64 = 1680
 priv const BODY: f32 = 1.0
 priv const SKULL: f32 = 2.0
 priv const TISSUE: f32 = 3.0
@@ -162,6 +170,11 @@ priv fn living(s: [f32], team: u64) -> u64 {
 
 priv fn human_id(s: [f32]) -> u64 { s[TEAM].to_u64() * SQUAD }
 
+// Scale one enemy trait by difficulty; Normal always leaves it alone.
+priv fn level(s: [f32], easy: f32, hard: f32, extreme: f32) -> f32 {
+    if s[LEVEL] == 0.0 { easy } else if s[LEVEL] == 2.0 { hard } else if s[LEVEL] == 3.0 { extreme } else { 1.0 }
+}
+
 priv fn center(s: [f32], n: u64) -> f32 {
     if n == APEX && s[BOSS] > 0.0 { return 2.3 }
     if n == human_id(s) { return 1.55 - 0.62 * s[CROUCH] }
@@ -187,7 +200,7 @@ priv fn begin_round(mut s: [f32]) {
     s[ROUND] = s[4] + s[5] + 1.0
     s[PHASE] = 0.0
     s[WINNER] = -1.0
-    s[CLOCK] = 90.0
+    s[CLOCK] = if s[MATCH] > 0.0 { 300.0 } else { 90.0 }
     s[SITE] = 0.0
     s[USING] = -1.0
     s[PROGRESS] = 0.0
@@ -307,6 +320,7 @@ priv fn touch(mut s: [f32], victim: u64) {
 
 // Callers set the blow first; it moves the victim and shapes the death.
 priv fn damage(mut s: [f32], n: u64, victim: u64, amount: f32, rifle_hit: bool) {
+    if s[GUARD + victim] > 0.0 { return }
     let j = slot(victim)
     let player = human_id(s)
     let plate = if victim == player { s[ARMOR].min(amount) } else { 0.0f32 }
@@ -337,6 +351,11 @@ priv fn damage(mut s: [f32], n: u64, victim: u64, amount: f32, rifle_hit: bool) 
     if s[j + HP] == 0.0 {
         // Hazards report as PLAYERS, which has no kill count.
         if n < PLAYERS { s[slot(n) + KILLS] += 1.0 }
+        s[DEATHS + victim] += 1.0
+        if s[MATCH] > 0.0 {
+            s[WAIT + victim] = 3.0
+            if n < PLAYERS { s[4 + n / SQUAD] += 1.0 }
+        }
         if victim == player { s[STREAK] = 0.0 }
         if n == player {
             s[CONFIRM] = 0.65
@@ -435,6 +454,7 @@ priv fn shoot(mut s: [f32], n: u64, human: bool) {
     let endless = human && s[CAPACITY] == 0.0
     if s[i + COOLDOWN] > 0.0 || s[i + RELOAD] > 0.0 || (s[i + MAG] == 0.0 && !endless) { return }
     if !endless { s[i + MAG] -= 1.0 }
+    s[GUARD + n] = 0.0
     let gun = if human { s[WEAPON] } else { 0.0f32 }
     s[i + FLASH] = 0.105
     s[i + SHOTS] += 1.0
@@ -456,6 +476,7 @@ priv fn shoot(mut s: [f32], n: u64, human: bool) {
         spread = 0.054
         interval = 0.165
     }
+    if hostile { spread *= level(s, 1.7, 0.72, 0.5) }
     if human {
         let cycle = if gun == SMG { 0.068f32 } else if gun == SHOTGUN { 0.72f32 } else if gun == SNIPER { 1.15f32 } else if gun == ACID { 0.95f32 } else if gun == BLADE { 0.42f32 } else if gun == MINIGUN { 0.05f32 } else { 0.102f32 }
         s[i + COOLDOWN] = if s[DRIVE] > 0.0 { cycle * 0.637 } else { cycle }
@@ -542,7 +563,8 @@ priv fn shoot(mut s: [f32], n: u64, human: bool) {
         let amount = if n == APEX && s[BOSS] > 0.0 { 16.0f32 } else if n == BRUTE { 22.0f32 } else if n == RUNNER { 10.0f32 } else if n == SPITTER { 12.0f32 } else if n < SQUAD && hostile { 18.0f32 } else if hostile { 15.0f32 } else { 13.0f32 }
         emit(mut s, BODY, hx, hy, hz, victim)
         let scale = if s[SURVIVAL] > 0.0 { (0.35 + s[ROUND] * 0.05).min(1.2) } else { 1.0f32 }
-        damage(mut s, n, victim, amount * scale, false)
+        let force_level = if hostile { level(s, 0.6, 1.2, 1.45) } else { 1.0f32 }
+        damage(mut s, n, victim, amount * scale * force_level, false)
     }
 }
 
@@ -585,6 +607,24 @@ priv fn objective(s: [f32], n: u64) -> u64 {
     if s[SURVIVAL] > 0.0 {
         let prey = slot(human_id(s))
         return cell(s[prey], s[prey + Z])
+    }
+    if s[MATCH] > 0.0 {
+        // Hunt a nearby enemy, each bot with its own preference so they spread.
+        let other = if n < SQUAD { SQUAD } else { 0u64 }
+        let i = slot(n)
+        let best = 100000.0f32
+        let goal = cell(s[i], s[i + Z])
+        for k in other..(other + SQUAD) {
+            let j = slot(k)
+            if s[j + HP] > 0.0 {
+                let cost = square(s[j] - s[i]) + square(s[j + Z] - s[i + Z]) + 350.0 * ((k + n) % SQUAD).to_f32()
+                if cost < best {
+                    best = cost
+                    goal = cell(s[j], s[j + Z])
+                }
+            }
+        }
+        return goal
     }
     let plan = s[ATTACK]
     let left = plan == 1.0
@@ -673,12 +713,12 @@ priv fn scan(mut s: [f32], n: u64, human: bool) {
         if target >= 0.0 {
             if target != s[i + TARGET] {
                 let reaction = if n == APEX { 0.21f32 } else if n == RUNNER { 0.5f32 } else if hostile { 0.29f32 } else { 0.47f32 }
-                s[i + COOLDOWN] = s[i + COOLDOWN].max(reaction)
+                s[i + COOLDOWN] = s[i + COOLDOWN].max(if hostile { reaction * level(s, 1.9, 0.7, 0.45) } else { reaction })
             }
             let enemy = slot(target.to_u64())
             s[CHASE + n] = s[AGE] + (if n == APEX || n == STALKER { 4.6f32 } else { 2.4f32 })
             s[TRAIL + n] = cell(s[enemy], s[enemy + Z]).to_f32()
-        } else if hostile && s[CHASE + n] > s[AGE] && s[CLOCK] > 10.0 {
+        } else if hostile && s[CHASE + n] > s[AGE] && (s[CLOCK] > 10.0 || s[MATCH] > 0.0) {
             destination = s[TRAIL + n].to_u64()
         }
         s[i + TARGET] = target
@@ -752,9 +792,9 @@ priv fn bot(mut s: [f32], n: u64, dt: f32) {
 
 priv fn finish(mut s: [f32], team: u64, reason: f32) {
     s[WINNER] = team.to_f32()
-    s[4 + team] += 1.0
+    if s[MATCH] == 0.0 { s[4 + team] += 1.0 }
     s[RESULT] = reason
-    let over = if s[SURVIVAL] > 0.0 { team == GERMS } else { s[4 + team] >= 3.0 }
+    let over = if s[MATCH] > 0.0 { true } else if s[SURVIVAL] > 0.0 { team == GERMS } else { s[4 + team] >= 3.0 }
     s[PHASE] = if over { 3.0 } else { 2.0 }
     s[BREAK] = 4.0
     s[USING] = -1.0
@@ -1024,10 +1064,70 @@ priv fn hunter(mut s: [f32], n: u64, dt: f32) {
     }
 }
 
+// Return a fallen actor at the safest of several random floor tiles: far from
+// living enemies, out of their sight and clear of squadmates.
+priv fn respawn(mut s: [f32], n: u64) {
+    let i = slot(n)
+    let seed = (s[AGE] * 60.0).to_u64() * 7919 + n * 104729 + s[DEATHS + n].to_u64() * 1299709
+    let best = -100000.0f32
+    let spot = cell(s[i], s[i + Z])
+    for t in 0..24 {
+        seed = (seed * 1103 + 12345) % 1000003
+        let c = seed % 323
+        if s[MAP + c] == 0.0 {
+            let x = (c % COLS).to_f32() * 4.0 + 2.0
+            let z = (c / COLS).to_f32() * 4.0 + 2.0
+            let score = 60.0f32
+            for k in 0..PLAYERS {
+                let j = slot(k)
+                if k != n && s[j + HP] > 0.0 {
+                    let dx = s[j] - x
+                    let dz = s[j + Z] - z
+                    let d = (dx * dx + dz * dz).sqrt().max(0.01)
+                    if k / SQUAD != n / SQUAD {
+                        let seen = wall(s, x, z, dx / d, dz / d) >= d
+                        score = score.min(if seen { d - 45.0 } else { d })
+                    } else if d < 4.0 { score -= 100.0 }
+                }
+            }
+            if score > best {
+                best = score
+                spot = c
+            }
+        }
+    }
+    let kills = s[i + KILLS]
+    for j in 0..STRIDE { s[i + j] = 0.0 }
+    s[i + KILLS] = kills
+    s[i + X] = (spot % COLS).to_f32() * 4.0 + 2.0
+    s[i + Z] = (spot / COLS).to_f32() * 4.0 + 2.0
+    s[i + GO_X] = s[i + X]
+    s[i + GO_Z] = s[i + Z]
+    s[i + TARGET] = -1.0
+    s[i + MAG] = 24.0
+    s[i + HP] = health(n)
+    // Face whichever neighbouring tile is open.
+    s[i + FX] = if s[MAP + spot + 1] == 0.0 { 1.0 } else if s[MAP + spot - 1] == 0.0 { -1.0 } else { 0.0 }
+    s[i + FZ] = if s[i + FX] != 0.0 { 0.0 } else if s[MAP + spot + COLS] == 0.0 { 1.0 } else { -1.0 }
+    s[CHASE + n] = 0.0
+    s[GUARD + n] = 2.0
+    if n == human_id(s) {
+        s[SUIT] = 0.0
+        s[ARMOR] = 0.0
+        s[SHIELD] = 0.0
+        s[DRIVE] = 0.0
+        s[CROUCH] = 0.0
+        s[SLIDE] = 0.0
+        s[BURN] = 0.0
+        equip(mut s, s[LOADOUT])
+    }
+}
+
 @export("rush_reset")
 pub fn rush_reset(mut s: [f32], team: f32, solo: bool) {
     for k in 0..MAP { s[k] = 0.0 }
     for k in WEAPON..END { s[k] = 0.0 }
+    for k in DEATHS..MATCH_END { s[k] = 0.0 }
     s[TEAM] = if solo { 0.0 } else { team }
     s[SOLO] = if solo { 1.0 } else { 0.0 }
     begin_round(mut s)
@@ -1079,6 +1179,7 @@ pub fn rush_step(mut s: [f32], dt: f32, strafe: f32, forward: f32, yaw: f32, pit
         s[i + FLASH] = (s[i + FLASH] - dt).max(0.0)
         s[i + HURT] = (s[i + HURT] - dt).max(0.0)
         s[i + DEAD] = (s[i + DEAD] - dt).max(0.0)
+        s[GUARD + n] = (s[GUARD + n] - dt).max(0.0)
         if s[i + HP] > 0.0 {
             let human = player == n
             s[i + THINK] -= dt
@@ -1122,7 +1223,13 @@ pub fn rush_step(mut s: [f32], dt: f32, strafe: f32, forward: f32, yaw: f32, pit
             } else {
                 bot(mut s, n, dt)
             }
-        } else if s[i + DEAD] > 0.0 { tumble(mut s, i, dt) }
+        } else {
+            if s[i + DEAD] > 0.0 { tumble(mut s, i, dt) }
+            if s[MATCH] > 0.0 {
+                s[WAIT + n] -= dt
+                if s[WAIT + n] <= 0.0 { respawn(mut s, n) }
+            }
+        }
     }
     if s[HUNT] > 0.0 {
         hunter(mut s, PLAYERS, dt)
@@ -1130,6 +1237,13 @@ pub fn rush_step(mut s: [f32], dt: f32, strafe: f32, forward: f32, yaw: f32, pit
     }
     support(mut s, dt)
     hazard(mut s, dt)
+    if s[MATCH] > 0.0 {
+        // A tie at the deadline runs on until the next kill.
+        let lead = if s[4] > s[5] { BLOOD } else { GERMS }
+        if s[4].max(s[5]) >= 40.0 { finish(mut s, lead, 6.0) }
+        else if s[CLOCK] == 0.0 && s[4] != s[5] { finish(mut s, lead, 5.0) }
+        return
+    }
     if living(s, BLOOD) == 0 { finish(mut s, GERMS, 1.0) }
     else if s[PHASE] == 0.0 && living(s, GERMS) == 0 { finish(mut s, BLOOD, 1.0) }
     else if s[CLOCK] == 0.0 {

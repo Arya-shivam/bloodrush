@@ -64,14 +64,16 @@
     <h1>Blood<span>rush</span></h1>
     <p id="brief">Protect the body. Stop the Germs at A or B, or defuse their infection charge.</p>
     <div id="teams" role="group" aria-label="Choose match">
-      <button id="blood" aria-pressed="true"><svg><use href="#i-blood"/></svg><span>Blood</span> 5v5 · Defend</button>
-      <button id="germs" aria-pressed="false"><svg><use href="#i-germ"/></svg><span>Germs</span> 5v5 · Attack</button>
+      <button id="siege" aria-pressed="true"><svg><use href="#i-use"/></svg><span>Siege</span> 5v5 · Rounds</button>
+      <button id="versus" aria-pressed="false"><svg><use href="#i-skull"/></svg><span>Deathmatch</span> 5v5 · Respawn</button>
       <button id="solo" aria-pressed="false"><svg><use href="#i-solo"/></svg><span>Solo</span> 1v5 · Defend</button>
       <button id="survival" aria-pressed="false"><svg><use href="#i-waves"/></svg><span>Survive</span> Waves</button>
     </div>
     <div id="setup">
+      <label>Side<select id="side"><option value="0">Blood</option><option value="1">Germs</option></select></label>
       <label>Arena<select id="arena"><option>Heart</option><option>Lungs</option><option>Brain</option><option>Stomach</option></select></label>
       <label>Weapon<select id="loadout" aria-describedby="rank"><option>Bio-Rifle</option><option>Plasma SMG</option><option disabled>Hemoglobin Shotgun</option><option disabled>Antibody Sniper</option><option disabled>Acid Launcher</option><option>Pulse Blade</option></select></label>
+      <label>Difficulty<select id="level"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option><option value="3">Extreme</option></select></label>
       <label>Graphics<select id="graphics"><option value="auto">Auto</option><option value="high">Best graphics</option><option value="low">Best performance</option></select></label>
     </div>
     <div id="rank"></div>
@@ -84,7 +86,7 @@
   <section id="hud" class="playing" aria-label="Round status">
     <button id="map" class="plate" title="Open body map (M)" aria-label="Open body and tactical map (M)"><canvas id="radar" width="342" height="306"></canvas><span><span class="organ">Heart</span> <kbd>M</kbd></span></button>
     <div id="top">
-      <div id="scores">
+      <div id="scores" role="button" tabindex="0" aria-label="Scoreboard" title="Scoreboard (Tab)">
         <div id="crew0" class="crew blood" role="img"></div><b id="bs" class="blood"></b>
         <strong id="clock"></strong>
         <b id="gs" class="germs"></b><div id="crew1" class="crew germs" role="img"></div>
@@ -93,6 +95,7 @@
       <div id="objective"></div>
     </div>
     <div id="feed"></div>
+    <div id="board" hidden></div>
     <div id="marks"></div>
     <div id="reticle"></div><div id="hit"></div><div id="damage"></div>
     <div id="confirm" role="status"></div>
@@ -121,7 +124,7 @@
       <button id="fire2" class="pad" aria-label="Second fire" hidden><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-fire"/></svg>Fire</button>
     </div>
   </section>
-  <footer><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>X</kbd> Crouch / Slide</span><span><kbd>R</kbd> Reload</span><span><kbd>E</kbd> Plant / Defuse</span><span><kbd>Q</kbd> Support</span><span><kbd>G</kbd> Streak</span><span><kbd>C</kbd> Camera</span></footer>
+  <footer><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>X</kbd> Crouch / Slide</span><span><kbd>R</kbd> Reload</span><span><kbd>E</kbd> Plant / Defuse</span><span><kbd>Q</kbd> Support</span><span><kbd>G</kbd> Streak</span><span><kbd>C</kbd> Camera</span><span><kbd>Tab</kbd> Scores</span></footer>
   <div id="fps" hidden></div>
   <dialog aria-labelledby="heading">
     <button class="icon" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
@@ -132,6 +135,9 @@
       <p>Eliminate the other squad or win the objective. One life per round. First to three wins.</p>
       <p><strong>Teams.</strong> Play 5v5 on either side or defend alone as Blood in 1v5. Germ players control the Runner.</p>
       <p><strong>Survival.</strong> Clear endless waves alone. Health refills between waves, and a giant Apex arrives every fifth.</p>
+      <p><strong>Deathmatch.</strong> Two squads of five. You respawn after 3 seconds, protected for 2 seconds or until you fire. First to 40 kills wins, or the leader after 5 minutes. If it is tied, the next kill wins.</p>
+      <p><strong>Difficulty.</strong> Changes how accurate, quick and damaging enemies are, in every mode. XP stays the same.</p>
+      <p><strong>Scoreboard.</strong> Hold Tab, or tap the score bar, to see kills, deaths and K:D.</p>
       <h3>Killstreaks</h3>
       <p>Kills without dying: 2 reveal enemies, 3 bank a turret, 4 an airstrike on the nearest enemy, 5 Juggernaut armor and a minigun. Then it repeats. Press G to deploy the best one you have. Dying resets the streak, not banked rewards.</p>
       <h3>Weapons and rank</h3>

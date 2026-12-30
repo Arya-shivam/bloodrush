@@ -92,7 +92,9 @@ export const names=['Vega','Pulse','Ember','Echo','Blaze','Runner','Spitter','St
 export const difficulty=['Easy','Medium','Hard','Hard','Elite'];
 // Float offsets shared with simulation.blood; two hunter rows follow the roster.
 // The expansion block after the pathfinding scratch space also matches it.
-export const mapOffset=start(players+2),words=1664;
+export const mapOffset=start(players+2),words=1696;
+// Match options and per-fighter tallies, in the block after the impact ring.
+export const level=1640,match=1641,deaths=1650,wait=1660,guard=1670;
 // Ring of impacts for effects and sound: kind, x, y, z, direction x and z,
 // victim, force. The host remembers how many it has already played.
 export const impacts=1384,impactCount=1383,impactSlots=32;
