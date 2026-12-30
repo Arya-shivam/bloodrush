@@ -1,4 +1,4 @@
-import {start,solid} from './arena.js';
+import {start,solid,self,room} from './arena.js';
 import {createWorld} from './world.js';
 import {createActors} from './actors.js';
 import {createRifle} from './rifle.js';
@@ -21,9 +21,9 @@ function camera(s,v){
     pitch+=v.fx.pitch;
     const speed=Math.hypot(s[i+9],s[i+10]);
     const sway=reduced?0:1-ads;
-    const human=index===s[0]*5;
+    const human=index===s[self];
     roll=sway*(s[i+9]*dz-s[i+10]*dx)*.005+v.fx.roll;
-    v.x=s[i];v.z=s[i+1];v.y=1.55-(human?.62*s[1350]:0)+.006*speed*Math.sin(time*10)*sway;
+    v.x=s[i];v.z=s[i+1];v.y=1.55-.62*s[1680+index]+.006*speed*Math.sin(time*10)*sway;
     if(!first){
       // Retract the camera before reaching tissue; keep a view over the rig.
       let distance=0;
@@ -39,7 +39,7 @@ function camera(s,v){
       }
     }
   }
-  const scope=index===s[0]*5 && s[1347]===3?2.3:.56;
+  const scope=index===s[self] && s[1347]===3?2.3:.56;
   const focal=Math.min(1.38,aspect*1.78)*(1+scope*ads);
   v.focal=focal;
   const cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
@@ -113,9 +113,9 @@ export async function createRenderer(canvas){
     if(index>=0 && v.first && s[i+4]>0 && s[7]!==index)rifle(s,v);
     const sprint=index>=0 && blur && Math.hypot(s[i+9],s[i+10])>7;
     const flash=s[17]===3 && !reduced?Math.max(0,s[11]-3.55)*2:0;
-    const own=index===s[0]*5 && s[i+4]>0;
+    const own=index===s[self] && s[i+4]>0;
     post.finish(s,{sprint:sprint?.029:0,impact:index<0?0:s[i+8]*3,flash,
-      hurt:own?s[i+8]/.28:0,low:own?Math.max(0,1-s[i+4]/(s[0]?37:50)):0});
+      hurt:own?s[i+8]/.28:0,low:own?Math.max(0,1-s[i+4]/(s[0] && !s[room]?37:50)):0});
     return v;
   }
   return {draw,resize,fx,war};

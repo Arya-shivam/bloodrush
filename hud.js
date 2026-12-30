@@ -1,4 +1,4 @@
-import {tiles,cols,rows,size,sites,start,names,squad,players,difficulty,rewards,stocks,effects,match,deaths,wait,guard} from './arena.js';
+import {tiles,cols,rows,size,sites,start,names,squad,players,difficulty,rewards,stocks,effects,match,deaths,wait,guard,self,room,humans,pings,owners} from './arena.js';
 import {weapons,rankOf,killXP} from './progress.js';
 
 const $=id=>document.getElementById(id);
@@ -40,10 +40,15 @@ export function clearHUD(){
   $('feed').replaceChildren();$('medal').replaceChildren();text('prize','');
 }
 const titles=['Elimination','Elimination','Double kill','Triple kill','Quad kill'];
+// In a room, players' names replace the fighters'.
+const cast=[...names];
+export function setNames(chosen=[]){
+  cast.forEach((name,n)=>{names[n]=chosen[n] ?? name;markers[n+2].textContent=names[n];});
+}
 // Called for every kill the simulation logs; mine earns the player a medal.
-export function killed(s,victim,head,boss,mine){
+export function killed(s,killer,victim,head,boss,mine){
   const now=performance.now(),row=document.createElement('div');
-  for(const n of [s[14],victim]){
+  for(const n of [killer,victim]){
     const name=document.createElement('b');
     name.className=n<squad?'blood':n<players?'germs':'';
     name.textContent=names[n] ?? hazards[s[1345]];
@@ -190,18 +195,18 @@ function streak(s){
 const reloadPad=$('reload').querySelector('.ring');
 // Kills, deaths and ratio for everyone who has fought, best first.
 export function scoreboard(s){
-  const human=s[0]*squad,rows=[];
+  const human=s[self],rows=[];
   for(let n=0;n<players;n++){
     const i=start(n),k=s[i+11],d=s[deaths+n];
-    if(s[i+4]>0 || k || d)rows.push({n,k,d});
+    if(s[i+4]>0 || k || d || s[humans+n])rows.push({n,k,d});
   }
   rows.sort((a,b)=>b.k-a.k || a.d-b.d);
-  return `<table><thead><tr><th>Fighter</th><th>Kills</th><th>Deaths</th><th>K:D</th></tr></thead><tbody>${rows.map(({n,k,d},place)=>
-    `<tr class="${n<squad?'blood':'germs'}${n===human?' you':''}"><td>${glyph(n<squad?'blood':'germ')}${names[n]}${n===human?' <em>You</em>':''}${!place && k?' <em class="mvp">MVP</em>':''}</td><td>${k}</td><td>${d}</td><td>${(k/Math.max(1,d)).toFixed(2)}</td></tr>`).join('')}</tbody></table>`;
+  return `<table><thead><tr><th>Fighter</th><th>Kills</th><th>Deaths</th><th>K:D</th>${s[room]?'<th>Ping</th>':''}</tr></thead><tbody>${rows.map(({n,k,d},place)=>
+    `<tr class="${n<squad?'blood':'germs'}${n===human?' you':''}"><td>${glyph(n<squad?'blood':'germ')}${names[n]}${n===human?' <em>You</em>':''}${!place && k?' <em class="mvp">MVP</em>':''}</td><td>${k}</td><td>${d}</td><td>${(k/Math.max(1,d)).toFixed(2)}</td>${s[room]?`<td>${!s[humans+n]?'Bot':s[pings+n]?`${s[pings+n]}`:'Host'}</td>`:''}</tr>`).join('')}</tbody></table>`;
 }
 let nextRadar=0,nextBoard=0;
 export function updateHUD(s,v,time,first){
-  const index=v.index,player=s[0]*squad,i=start(index),p=start(player);
+  const index=v.index,player=s[self],i=start(index),p=start(player);
   const active=s[1]<2,alive=s[p+4]>0,site=s[6],seconds=Math.ceil(s[3]);
   if(time>=nextRadar){small(s,index);nextRadar=time+.065;}
   if(!$('board').hidden && time>=nextBoard){$('board').innerHTML=scoreboard(s);nextBoard=time+.25;}
@@ -247,7 +252,7 @@ export function updateHUD(s,v,time,first){
   // Snap out on contact, then settle back onto the crosshair.
   const pop=v.reduced?1:killed?1+(s[26]-.37)*3.2:.8+s[19]*4.6;
   $('hit').style.transform=`translate(-50%,-50%) rotate(45deg) scale(${pop})`;
-  const target=s[45],threat=target>=squad?` · ${s[1352] && target===players-1?'Boss':difficulty[target-squad]}`:'';
+  const target=s[45],threat=s[humans+target]?'':target>=squad?` · ${s[1352] && target===players-1?'Boss':difficulty[target-squad]}`:'';
   text('confirm',s[26]?'':s[1364]?'Headshot':s[46] && alive?`${names[target]}${threat}`:'');
   $('damage').hidden=!active || !alive || !s[p+8] || s[20]>=players;
   if(!$('damage').hidden){

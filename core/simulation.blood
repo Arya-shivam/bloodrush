@@ -128,10 +128,29 @@ priv const EVENTS: u64 = 1384
 // rush_reset; then come deaths, respawn waits and spawn protection per actor.
 priv const LEVEL: u64 = 1640
 priv const MATCH: u64 = 1641
+// SELF is the human whose block is live in the globals above. In a room every
+// human has one, parked in CONTEXTS while another is live.
+priv const SELF: u64 = 1642
+priv const ROOM: u64 = 1643
+// 1 predicts the local human without harm; 2 also keeps silent, for replays.
+priv const GHOST: u64 = 1644
+priv const TICK: u64 = 1645
+priv const BY: u64 = 1649
 priv const DEATHS: u64 = 1650
 priv const WAIT: u64 = 1660
 priv const GUARD: u64 = 1670
 priv const MATCH_END: u64 = 1680
+priv const LOW: u64 = 1680
+priv const HUMAN: u64 = 1700
+// Per actor: strafe, forward, yaw, pitch, sprint, fire, reload, hold, crouch
+// and how many steps ago the shooter saw the world.
+priv const INPUT: u64 = 1710
+priv const OWNERS: u64 = 1810
+priv const HISTORY: u64 = 1850
+priv const AGES: u64 = 40
+priv const CONTEXTS: u64 = 2660
+priv const CONTEXT: u64 = 96
+priv const GUNS: u64 = 3630
 priv const BODY: f32 = 1.0
 priv const SKULL: f32 = 2.0
 priv const TISSUE: f32 = 3.0
@@ -168,7 +187,37 @@ priv fn living(s: [f32], team: u64) -> u64 {
     count
 }
 
-priv fn human_id(s: [f32]) -> u64 { s[TEAM].to_u64() * SQUAD }
+priv fn human_id(s: [f32]) -> u64 { s[SELF].to_u64() }
+priv fn manned(s: [f32], n: u64) -> bool { n < PLAYERS && s[HUMAN + n] > 0.0 }
+priv fn input(s: [f32], n: u64, k: u64) -> f32 { s[INPUT + n * 10 + k] }
+
+// Bots facing a lone human are stronger than his squadmates. Rooms are even.
+priv fn hostile_to(s: [f32], n: u64) -> bool { s[ROOM] > 0.0 || n / SQUAD != s[TEAM].to_u64() }
+
+priv fn exchange(mut s: [f32], from: u64, to: u64, base: u64, park: bool) {
+    for k in from..to {
+        if park { s[base + k - from] = s[k] } else { s[k] = s[base + k - from] }
+    }
+}
+
+priv fn transfer(mut s: [f32], n: u64, park: bool) {
+    let base = CONTEXTS + n * CONTEXT
+    exchange(mut s, HIT, CHASE, base, park)
+    exchange(mut s, SHIELD, MARK_TIME + 1, base + 9, park)
+    exchange(mut s, LOADOUT, BOSS, base + 15, park)
+    exchange(mut s, STREAK, HAZARD, base + 21, park)
+    exchange(mut s, SENTRIES, END, base + 33, park)
+    exchange(mut s, ACTORS + PLAYERS * STRIDE, MAP, base + 44, park)
+}
+
+// Make one human's block live.
+priv fn enter(mut s: [f32], n: u64) {
+    let live = human_id(s)
+    if n == live { return }
+    transfer(mut s, live, true)
+    s[SELF] = n.to_f32()
+    transfer(mut s, n, false)
+}
 
 // Scale one enemy trait by difficulty; Normal always leaves it alone.
 priv fn level(s: [f32], easy: f32, hard: f32, extreme: f32) -> f32 {
@@ -177,7 +226,7 @@ priv fn level(s: [f32], easy: f32, hard: f32, extreme: f32) -> f32 {
 
 priv fn center(s: [f32], n: u64) -> f32 {
     if n == APEX && s[BOSS] > 0.0 { return 2.3 }
-    if n == human_id(s) { return 1.55 - 0.62 * s[CROUCH] }
+    if n < PLAYERS { return 1.55 - 0.62 * s[LOW + n] }
     1.55
 }
 
@@ -194,6 +243,27 @@ priv fn equip(mut s: [f32], gun: f32) {
     s[i + MAG] = s[CAPACITY]
     s[i + RELOAD] = 0.0
     s[i + COOLDOWN] = 0.0
+}
+
+// In a room humans on both sides start equal.
+priv fn vital(s: [f32], n: u64) -> f32 { if s[ROOM] > 0.0 && manned(s, n) { 100.0 } else { health(n) } }
+
+// Clear one human's running effects; hits, streak and banked rewards stay.
+priv fn fresh(mut s: [f32]) {
+    s[HIT] = 0.0
+    s[SOURCE] = 0.0
+    for k in RADAR..CHASE { s[k] = 0.0 }
+    for k in SHIELD..SHIELDS { s[k] = 0.0 }
+    s[MARKED] = 0.0
+    s[MARK_TIME] = 0.0
+    for k in TURRET..HAZARD { s[k] = 0.0 }
+    for k in ARMOR..END { s[k] = 0.0 }
+    s[LOCK] = -1.0
+    s[CROUCH] = 0.0
+    s[SLIDE] = 0.0
+    s[LOW + human_id(s)] = 0.0
+    s[LOADOUT] = s[GUNS + human_id(s)]
+    equip(mut s, s[LOADOUT])
 }
 
 priv fn begin_round(mut s: [f32]) {
@@ -226,7 +296,7 @@ priv fn begin_round(mut s: [f32]) {
         s[i + X] = if lane == 0 { 38.0 } else if lane == 1 { 34.0 } else if lane == 2 { 42.0 } else if lane == 3 { 30.0 } else { 46.0 }
         s[i + Z] = if n < SQUAD { 62.0 } else { 6.0 }
         s[i + FZ] = if n < SQUAD { -1.0 } else { 1.0 }
-        s[i + HP] = if s[SOLO] > 0.0 && n > 0 && n < SQUAD { 0.0 } else { health(n) }
+        s[i + HP] = if s[SOLO] > 0.0 && n > 0 && n < SQUAD { 0.0 } else { vital(s, n) }
         if n >= SQUAD {
             if s[SURVIVAL] > 0.0 {
                 let wave = s[ROUND]
@@ -246,7 +316,19 @@ priv fn begin_round(mut s: [f32]) {
         s[i + GO_X] = s[i + X]
         s[i + GO_Z] = s[i + Z]
     }
-    equip(mut s, s[LOADOUT])
+    for n in 0..PLAYERS { s[LOW + n] = 0.0 }
+    if s[ROOM] == 0.0 {
+        equip(mut s, s[LOADOUT])
+        return
+    }
+    let home = human_id(s)
+    for n in 0..PLAYERS {
+        if manned(s, n) {
+            enter(mut s, n)
+            fresh(mut s)
+        }
+    }
+    enter(mut s, home)
 }
 
 // Exact grid traversal; the same occlusion test governs bullets and bot vision.
@@ -282,7 +364,7 @@ priv fn free(s: [f32], x: f32, z: f32) -> bool {
 priv fn move_cell(mut s: [f32], i: u64, dt: f32, dx: f32, dz: f32, speed: f32) {
     let scale = speed / (dx * dx + dz * dz).max(1.0).sqrt()
     // A fresh hit costs bots their footing, so the push carries them.
-    let grip = if s[i + HURT] > 0.0 && i != slot(human_id(s)) { 0.35f32 } else { 1.0f32 }
+    let grip = if s[i + HURT] > 0.0 && !manned(s, (i - ACTORS) / STRIDE) { 0.35f32 } else { 1.0f32 }
     let response = (if dx == 0.0 && dz == 0.0 { 20.0f32 } else { 12.5f32 }) * grip
     s[i + VX] += (dx * scale - s[i + VX]) * response * dt
     s[i + VZ] += (dz * scale - s[i + VZ]) * response * dt
@@ -293,6 +375,8 @@ priv fn move_cell(mut s: [f32], i: u64, dt: f32, dx: f32, dz: f32, speed: f32) {
 }
 
 priv fn emit(mut s: [f32], kind: f32, x: f32, y: f32, z: f32, victim: u64) {
+    if s[GHOST] == 2.0 { return }
+    s[OWNERS + s[COUNT].to_u64() % 32] = s[BY]
     let e = EVENTS + s[COUNT].to_u64() % 32 * 8
     s[e] = kind
     s[e + 1] = x
@@ -320,16 +404,22 @@ priv fn touch(mut s: [f32], victim: u64) {
 
 // Callers set the blow first; it moves the victim and shapes the death.
 priv fn damage(mut s: [f32], n: u64, victim: u64, amount: f32, rifle_hit: bool) {
-    if s[GUARD + victim] > 0.0 { return }
+    if s[GUARD + victim] > 0.0 || s[GHOST] > 0.0 { return }
     let j = slot(victim)
-    let player = human_id(s)
-    let plate = if victim == player { s[ARMOR].min(amount) } else { 0.0f32 }
-    s[ARMOR] -= plate
-    let absorbed = if victim == player { s[SHIELD].min(amount - plate) } else { 0.0f32 }
-    s[SHIELD] -= absorbed
-    s[j + HP] = (s[j + HP] - (amount - plate - absorbed)).max(0.0)
-    s[j + HURT] = 0.28
-    if victim == player { s[SOURCE] = n.to_f32() } else {
+    let home = human_id(s)
+    s[BY] = n.to_f32()
+    if manned(s, victim) {
+        enter(mut s, victim)
+        let plate = s[ARMOR].min(amount)
+        s[ARMOR] -= plate
+        let absorbed = s[SHIELD].min(amount - plate)
+        s[SHIELD] -= absorbed
+        s[j + HP] = (s[j + HP] - (amount - plate - absorbed)).max(0.0)
+        s[j + HURT] = 0.28
+        s[SOURCE] = n.to_f32()
+    } else {
+        s[j + HP] = (s[j + HP] - amount).max(0.0)
+        s[j + HURT] = 0.28
         let mass = if victim == APEX && s[BOSS] > 0.0 { 0.1f32 } else if victim == BRUTE { 0.55f32 } else { 1.0f32 }
         let push = s[BLOW] * mass * (if s[j + HP] == 0.0 { 1.5f32 } else { 1.0f32 })
         s[j + VX] += s[BLOW_X] * push
@@ -338,6 +428,7 @@ priv fn damage(mut s: [f32], n: u64, victim: u64, amount: f32, rifle_hit: bool) 
         if push >= 5.0 { s[j + COOLDOWN] = s[j + COOLDOWN].max(0.26) }
     }
     if rifle_hit {
+        enter(mut s, n)
         s[HIT] = 0.15
         s[MARKED] = victim.to_f32()
         s[MARK_TIME] = 1.15
@@ -356,10 +447,14 @@ priv fn damage(mut s: [f32], n: u64, victim: u64, amount: f32, rifle_hit: bool) 
             s[WAIT + victim] = 3.0
             if n < PLAYERS { s[4 + n / SQUAD] += 1.0 }
         }
-        if victim == player { s[STREAK] = 0.0 }
-        if n == player {
+        if manned(s, victim) {
+            enter(mut s, victim)
+            s[STREAK] = 0.0
+        }
+        if manned(s, n) {
+            enter(mut s, n)
             s[CONFIRM] = 0.65
-            if s[slot(player) + HP] > 0.0 {
+            if s[slot(n) + HP] > 0.0 {
                 s[STREAK] += 1.0
                 let tier = s[STREAK].to_u64() % 5
                 if tier == 2 { s[RADAR] = s[RADAR].max(8.0) }
@@ -374,6 +469,7 @@ priv fn damage(mut s: [f32], n: u64, victim: u64, amount: f32, rifle_hit: bool) 
         s[VICTIM] = victim.to_f32()
         s[FEED] = 2.8
     }
+    enter(mut s, home)
 }
 
 // Nearest opponent along a ray, or PLAYERS with the distance to tissue.
@@ -455,11 +551,12 @@ priv fn shoot(mut s: [f32], n: u64, human: bool) {
     if s[i + COOLDOWN] > 0.0 || s[i + RELOAD] > 0.0 || (s[i + MAG] == 0.0 && !endless) { return }
     if !endless { s[i + MAG] -= 1.0 }
     s[GUARD + n] = 0.0
+    s[BY] = n.to_f32()
     let gun = if human { s[WEAPON] } else { 0.0f32 }
     s[i + FLASH] = 0.105
     s[i + SHOTS] += 1.0
     let seq = s[i + SHOTS]
-    let hostile = n / SQUAD != s[TEAM].to_u64()
+    let hostile = hostile_to(s, n)
     let pause = seq.to_u64() % 4 == 0
     let spread = if hostile { 0.06f32 } else { 0.078f32 }
     let interval = if hostile { 0.18f32 } else { 0.235f32 }
@@ -534,13 +631,14 @@ priv fn shoot(mut s: [f32], n: u64, human: bool) {
     blow(mut s, dx, dz, force)
     if victim == PLAYERS { emit(mut s, TISSUE, s[i + END_X], s[i + END_Y], s[i + END_Z], PLAYERS) }
     // Rounds that pass close by the player can be heard.
-    let listener = human_id(s)
-    if hostile && victim != listener && s[slot(listener) + HP] > 0.0 {
-        let x = s[slot(listener)] - s[i]
-        let z = s[slot(listener) + Z] - s[i + Z]
-        let along = x * dx + z * dz
-        if along > 3.0 && along < distance + 1.0 && (x * dz - z * dx).abs() < 2.0 {
-            emit(mut s, MISS, s[i] + dx * along, 1.55, s[i + Z] + dz * along, listener)
+    for listener in 0..PLAYERS {
+        if manned(s, listener) && listener / SQUAD != n / SQUAD && victim != listener && s[slot(listener) + HP] > 0.0 {
+            let x = s[slot(listener)] - s[i]
+            let z = s[slot(listener) + Z] - s[i + Z]
+            let along = x * dx + z * dz
+            if along > 3.0 && along < distance + 1.0 && (x * dz - z * dx).abs() < 2.0 {
+                emit(mut s, MISS, s[i] + dx * along, 1.55, s[i + Z] + dz * along, listener)
+            }
         }
     }
     if victim < PLAYERS {
@@ -652,7 +750,7 @@ priv fn objective(s: [f32], n: u64) -> u64 {
         return cell(if n == 4 { 66.0 } else { 58.0 }, if n == 2 { 42.0 } else { 46.0 })
     }
     // Guards hold the sites. One surviving bot sweeps the flank and spawn lanes.
-    let point = if s[slot(0) + HP] > 0.0 && s[TEAM] != 0.0 { 0u64 } else if s[slot(3) + HP] > 0.0 { 3u64 } else { 4u64 }
+    let point = if s[slot(0) + HP] > 0.0 && s[HUMAN] == 0.0 { 0u64 } else if s[slot(3) + HP] > 0.0 { 3u64 } else { 4u64 }
     if s[AGE] > 13.0 && n == point {
         let leg = (s[AGE] - 13.0).to_u64() / 10 % 4
         if leg == 0 { return cell(26.0, 14.0) }
@@ -708,7 +806,7 @@ priv fn scan(mut s: [f32], n: u64, human: bool) {
         }
     }
     if !human {
-        let hostile = n / SQUAD != s[TEAM].to_u64()
+        let hostile = hostile_to(s, n)
         let destination = objective(s, n)
         if target >= 0.0 {
             if target != s[i + TARGET] {
@@ -740,7 +838,7 @@ priv fn bot(mut s: [f32], n: u64, dt: f32) {
     let dx = s[i + GO_X] - s[i]
     let dz = s[i + GO_Z] - s[i + Z]
     let distance = (dx * dx + dz * dz).sqrt().max(0.01)
-    let hostile = n / SQUAD != s[TEAM].to_u64()
+    let hostile = hostile_to(s, n)
     let speed = if n == APEX && s[BOSS] > 0.0 { 5.2f32 } else if n == RUNNER { 8.4f32 } else if n == BRUTE { 4.8f32 } else if n == STALKER || n == APEX { 7.2f32 } else if hostile { 6.45f32 } else { 5.6f32 }
     let engaged = false
     if s[i + TARGET] >= 0.0 {
@@ -801,7 +899,7 @@ priv fn finish(mut s: [f32], team: u64, reason: f32) {
     s[PROGRESS] = 0.0
 }
 
-priv fn interact(mut s: [f32], player: u64, hold: bool, dt: f32) {
+priv fn interact(mut s: [f32], dt: f32) {
     let planted = s[PHASE] == 1.0
     let operator = -1.0f32
     let site = 0.0f32
@@ -809,12 +907,12 @@ priv fn interact(mut s: [f32], player: u64, hold: bool, dt: f32) {
         let i = slot(n)
         if (n < SQUAD) == planted && s[i + HP] > 0.0 {
             let at = near_site(s[i], s[i + Z])
-            let willing = if n == player { hold } else { s[i + TARGET] < 0.0 || (planted && s[CLOCK] < 8.0) }
+            let willing = if manned(s, n) { input(s, n, 7) > 0.0 } else { s[i + TARGET] < 0.0 || (planted && s[CLOCK] < 8.0) }
             if at > 0.0 && willing && (!planted || at == s[SITE]) {
-                if operator < 0.0 || n.to_f32() == s[USING] || n == player {
+                if operator < 0.0 || n.to_f32() == s[USING] || manned(s, n) {
                     operator = n.to_f32()
                     site = at
-                    if n == player { break }
+                    if manned(s, n) { break }
                 }
             }
         }
@@ -844,7 +942,7 @@ priv fn interact(mut s: [f32], player: u64, hold: bool, dt: f32) {
 // swept movement and tile paths as squads but only strike within reach.
 @export("rush_power")
 pub fn rush_power(mut s: [f32], choice: f32) {
-    let player = slot(s[TEAM].to_u64() * SQUAD)
+    let player = slot(human_id(s))
     if s[PHASE] >= 2.0 || s[player + HP] == 0.0 { return }
     if choice == 1.0 && s[PACKS] > 0.0 && s[HUNT] == 0.0 {
         s[PACKS] -= 1.0
@@ -878,7 +976,7 @@ pub fn rush_power(mut s: [f32], choice: f32) {
 
 // Nearest living opponent of the player from a point, optionally in sight.
 priv fn closest(s: [f32], x: f32, z: f32, range: f32, sight: bool) -> u64 {
-    let other = if s[TEAM] == 0.0 { SQUAD } else { 0u64 }
+    let other = if human_id(s) < SQUAD { SQUAD } else { 0u64 }
     let best = range
     let target = PLAYERS
     for k in other..(other + SQUAD) {
@@ -948,6 +1046,7 @@ priv fn support(mut s: [f32], dt: f32) {
         s[AIR] = (s[AIR] - dt).max(0.0)
         if s[AIR] == 0.0 {
             s[BLAST] = 0.6
+            s[BY] = player.to_f32()
             blow(mut s, 0.0, 0.0, 13.0)
             emit(mut s, BOMB, s[AX], 0.1, s[AZ], PLAYERS)
             burst(mut s, s[AX], s[AZ], 8.0, 170.0, 70.0, false)
@@ -966,6 +1065,7 @@ priv fn support(mut s: [f32], dt: f32) {
                 let z = s[slot(target) + Z] - s[TZ]
                 let d = (x * x + z * z).sqrt().max(0.01)
                 blow(mut s, x / d, z / d, 1.0)
+                s[BY] = player.to_f32()
                 touch(mut s, target)
                 damage(mut s, player, target, 14.0, false)
             }
@@ -983,6 +1083,18 @@ priv fn hazard(mut s: [f32], dt: f32) {
     let lane = (turn + s[ROUND].to_u64()) % 3
     s[BAND] = if lane == 0 { 34.0 } else if lane == 1 { 22.0 } else { 46.0 }
     s[WIDTH] = 3.0
+    let home = human_id(s)
+    for n in 0..PLAYERS {
+        if manned(s, n) {
+            enter(mut s, n)
+            suffer(mut s, dt)
+        }
+    }
+    enter(mut s, home)
+}
+
+// What a live lane does to the human in it.
+priv fn suffer(mut s: [f32], dt: f32) {
     let player = human_id(s)
     let i = slot(player)
     if s[HAZARD] == 0.0 || s[i + HP] == 0.0 || (s[i + Z] - s[BAND]).abs() >= s[WIDTH] {
@@ -1015,8 +1127,8 @@ priv fn tumble(mut s: [f32], i: u64, dt: f32) {
 
 priv fn hunter(mut s: [f32], n: u64, dt: f32) {
     let i = slot(n)
-    let player = s[TEAM].to_u64() * SQUAD
-    let other = if player == 0 { SQUAD } else { 0u64 }
+    let player = human_id(s)
+    let other = if player < SQUAD { SQUAD } else { 0u64 }
     s[i + THINK] -= dt
     s[i + COOLDOWN] = (s[i + COOLDOWN] - dt).max(0.0)
     s[i + FLASH] = (s[i + FLASH] - dt).max(0.0)
@@ -1105,13 +1217,16 @@ priv fn respawn(mut s: [f32], n: u64) {
     s[i + GO_Z] = s[i + Z]
     s[i + TARGET] = -1.0
     s[i + MAG] = 24.0
-    s[i + HP] = health(n)
+    s[i + HP] = vital(s, n)
     // Face whichever neighbouring tile is open.
     s[i + FX] = if s[MAP + spot + 1] == 0.0 { 1.0 } else if s[MAP + spot - 1] == 0.0 { -1.0 } else { 0.0 }
     s[i + FZ] = if s[i + FX] != 0.0 { 0.0 } else if s[MAP + spot + COLS] == 0.0 { 1.0 } else { -1.0 }
     s[CHASE + n] = 0.0
     s[GUARD + n] = 2.0
-    if n == human_id(s) {
+    s[LOW + n] = 0.0
+    if manned(s, n) {
+        let home = human_id(s)
+        enter(mut s, n)
         s[SUIT] = 0.0
         s[ARMOR] = 0.0
         s[SHIELD] = 0.0
@@ -1120,6 +1235,7 @@ priv fn respawn(mut s: [f32], n: u64) {
         s[SLIDE] = 0.0
         s[BURN] = 0.0
         equip(mut s, s[LOADOUT])
+        enter(mut s, home)
     }
 }
 
@@ -1128,13 +1244,141 @@ pub fn rush_reset(mut s: [f32], team: f32, solo: bool) {
     for k in 0..MAP { s[k] = 0.0 }
     for k in WEAPON..END { s[k] = 0.0 }
     for k in DEATHS..MATCH_END { s[k] = 0.0 }
+    for k in INPUT..OWNERS { s[k] = 0.0 }
+    for k in HISTORY..GUNS { s[k] = 0.0 }
     s[TEAM] = if solo { 0.0 } else { team }
     s[SOLO] = if solo { 1.0 } else { 0.0 }
+    s[GHOST] = 0.0
+    s[TICK] = 0.0
+    if s[ROOM] == 0.0 {
+        for n in 0..PLAYERS { s[HUMAN + n] = 0.0 }
+        s[SELF] = s[TEAM] * SQUAD.to_f32()
+        s[HUMAN + human_id(s)] = 1.0
+    }
     begin_round(mut s)
 }
 
-@export("rush_step")
-pub fn rush_step(mut s: [f32], dt: f32, strafe: f32, forward: f32, yaw: f32, pitch: f32, sprint: bool, fire: bool, reload: bool, hold: bool, crouch: bool) {
+// Hand a fighter to a human, or back to a bot, in the middle of a match.
+@export("rush_seat")
+pub fn rush_seat(mut s: [f32], seat: f32, human: bool) {
+    let n = seat.to_u64()
+    let i = slot(n)
+    s[HUMAN + n] = if human { 1.0 } else { 0.0 }
+    s[LOW + n] = 0.0
+    for k in 0..10 { s[INPUT + n * 10 + k] = 0.0 }
+    s[i + RELOAD] = 0.0
+    if human {
+        let home = human_id(s)
+        for k in 0..CONTEXT { s[CONTEXTS + n * CONTEXT + k] = 0.0 }
+        enter(mut s, n)
+        fresh(mut s)
+        enter(mut s, home)
+    } else {
+        s[i + MAG] = 24.0
+        s[i + PITCH] = 0.0
+        s[i + THINK] = 0.0
+        s[i + TARGET] = -1.0
+        s[i + GO_X] = s[i]
+        s[i + GO_Z] = s[i + Z]
+    }
+}
+
+// Use a support reward (0 to 3) or the streak (4) on behalf of one human.
+@export("rush_use")
+pub fn rush_use(mut s: [f32], seat: f32, choice: f32) {
+    let home = human_id(s)
+    enter(mut s, seat.to_u64())
+    if choice == 4.0 { rush_streak(mut s) } else { rush_power(mut s, choice) }
+    enter(mut s, home)
+}
+
+priv fn cool(mut s: [f32], i: u64, human: bool, dt: f32, reload: bool) {
+    s[i + COOLDOWN] = (s[i + COOLDOWN] - dt).max(0.0)
+    if s[i + RELOAD] > 0.0 {
+        let rate = if human && s[DRIVE] > 0.0 { 2.0f32 } else { 1.0f32 }
+        s[i + RELOAD] = (s[i + RELOAD] - dt * rate).max(0.0)
+        if s[i + RELOAD] == 0.0 { s[i + MAG] = if human { s[CAPACITY] } else { 24.0 } }
+    } else if human {
+        if s[CAPACITY] > 0.0 && (s[i + MAG] == 0.0 || (reload && s[i + MAG] < s[CAPACITY])) { s[i + RELOAD] = s[DURATION] }
+    } else if s[i + MAG] == 0.0 {
+        s[i + RELOAD] = 1.65
+    }
+}
+
+// Turn, move and fire the live human from its input row.
+priv fn drive(mut s: [f32], dt: f32) {
+    let n = human_id(s)
+    let i = slot(n)
+    let strafe = input(s, n, 0)
+    let forward = input(s, n, 1)
+    let sprint = input(s, n, 4) > 0.0
+    let fire = input(s, n, 5) > 0.0
+    let crouch = input(s, n, 8) > 0.0
+    let (sn, cs) = input(s, n, 2).sin_cos()
+    s[i + FX] = sn
+    s[i + FZ] = cs
+    s[i + PITCH] = input(s, n, 3)
+    let dx = strafe * cs + forward * sn
+    let dz = forward * cs - strafe * sn
+    let pace = (dx * dx + dz * dz).sqrt()
+    // A fresh press while sprinting commits to a short slide.
+    if crouch && s[HELD] == 0.0 && sprint && pace > 0.3 && s[RECOVER] == 0.0 {
+        s[SLIDE] = 0.65
+        s[RECOVER] = 1.25
+        s[SLIDE_X] = dx / pace
+        s[SLIDE_Z] = dz / pace
+    }
+    s[HELD] = if crouch { 1.0 } else { 0.0 }
+    let low = if crouch || s[SLIDE] > 0.0 { 1.0f32 } else { 0.0f32 }
+    s[CROUCH] += (low - s[CROUCH]) * (14.0 * dt).min(1.0)
+    s[LOW + n] = s[CROUCH]
+    if s[SLIDE] > 0.0 {
+        move_cell(mut s, i, dt, s[SLIDE_X], s[SLIDE_Z], 7.0 + 11.0 * s[SLIDE])
+    } else {
+        let speed = if crouch { 3.4f32 } else if s[SUIT] > 0.0 { 5.4f32 } else if sprint && !fire { 9.4f32 } else if n == RUNNER && s[ROOM] == 0.0 { 7.45f32 } else { 6.25f32 }
+        move_cell(mut s, i, dt, dx, dz, speed)
+    }
+    if fire && input(s, n, 7) == 0.0 { shoot(mut s, n, true) }
+}
+
+// Trade the enemies' places with where the shooter saw them, and back again.
+// Anyone who has respawned since is left alone.
+priv fn rewind(mut s: [f32], n: u64, steps: f32) {
+    let ago = steps.max(0.0).min(AGES.to_f32() - 2.0).to_u64()
+    if ago == 0 { return }
+    let row = HISTORY + (s[TICK].to_u64() + AGES - ago) % AGES * PLAYERS * 2
+    let other = if n < SQUAD { SQUAD } else { 0u64 }
+    for k in other..(other + SQUAD) {
+        let j = slot(k)
+        let x = s[row + k * 2]
+        let z = s[row + k * 2 + 1]
+        if s[j + HP] > 0.0 && x > 0.0 && square(x - s[j]) + square(z - s[j + Z]) < 30.0 {
+            s[row + k * 2] = s[j]
+            s[row + k * 2 + 1] = s[j + Z]
+            s[j] = x
+            s[j + Z] = z
+        }
+    }
+}
+
+// Predict the live human for one step, before the host has answered.
+@export("rush_ghost")
+pub fn rush_ghost(mut s: [f32], dt: f32, silent: bool) {
+    let i = slot(human_id(s))
+    if s[PHASE] >= 2.0 || s[i + HP] == 0.0 { return }
+    s[GHOST] = if silent { 2.0 } else { 1.0 }
+    s[DRIVE] = (s[DRIVE] - dt).max(0.0)
+    s[SLIDE] = (s[SLIDE] - dt).max(0.0)
+    s[RECOVER] = (s[RECOVER] - dt).max(0.0)
+    s[i + FLASH] = (s[i + FLASH] - dt).max(0.0)
+    cool(mut s, i, true, dt, input(s, human_id(s), 6) > 0.0)
+    drive(mut s, dt)
+    if s[ORGAN] == 1.0 { suffer(mut s, dt) }
+    s[GHOST] = 0.0
+}
+
+priv fn step(mut s: [f32], dt: f32) {
+    let home = human_id(s)
     if s[PHASE] >= 2.0 {
         if s[PHASE] == 2.0 {
             for n in 0..PLAYERS {
@@ -1143,12 +1387,16 @@ pub fn rush_step(mut s: [f32], dt: f32, strafe: f32, forward: f32, yaw: f32, pit
                 s[i + HURT] = (s[i + HURT] - dt).max(0.0)
                 s[i + DEAD] = (s[i + DEAD] - dt).max(0.0)
                 if s[i + DEAD] > 0.0 { tumble(mut s, i, dt) }
+                if manned(s, n) {
+                    enter(mut s, n)
+                    s[HIT] = 0.0
+                    s[CONFIRM] = (s[CONFIRM] - dt).max(0.0)
+                    s[HEAD] = (s[HEAD] - dt).max(0.0)
+                    s[BLAST] = (s[BLAST] - dt).max(0.0)
+                    s[PULSE] = (s[PULSE] - dt).max(0.0)
+                }
             }
-            s[HIT] = 0.0
-            s[CONFIRM] = (s[CONFIRM] - dt).max(0.0)
-            s[HEAD] = (s[HEAD] - dt).max(0.0)
-            s[BLAST] = (s[BLAST] - dt).max(0.0)
-            s[PULSE] = (s[PULSE] - dt).max(0.0)
+            enter(mut s, home)
             s[BREAK] -= dt
             if s[BREAK] <= 0.0 { begin_round(mut s) }
         }
@@ -1156,15 +1404,21 @@ pub fn rush_step(mut s: [f32], dt: f32, strafe: f32, forward: f32, yaw: f32, pit
     }
     s[AGE] += dt
     s[FEED] = (s[FEED] - dt).max(0.0)
-    s[HIT] = (s[HIT] - dt).max(0.0)
-    for k in RADAR..CHASE { s[k] = (s[k] - dt).max(0.0) }
-    s[DRIVE] = (s[DRIVE] - dt).max(0.0)
-    s[MARK_TIME] = (s[MARK_TIME] - dt).max(0.0)
-    s[HEAD] = (s[HEAD] - dt).max(0.0)
-    s[BLAST] = (s[BLAST] - dt).max(0.0)
-    s[PULSE] = (s[PULSE] - dt).max(0.0)
-    s[SLIDE] = (s[SLIDE] - dt).max(0.0)
-    s[RECOVER] = (s[RECOVER] - dt).max(0.0)
+    for n in 0..PLAYERS {
+        if manned(s, n) {
+            enter(mut s, n)
+            s[HIT] = (s[HIT] - dt).max(0.0)
+            for k in RADAR..CHASE { s[k] = (s[k] - dt).max(0.0) }
+            s[DRIVE] = (s[DRIVE] - dt).max(0.0)
+            s[MARK_TIME] = (s[MARK_TIME] - dt).max(0.0)
+            s[HEAD] = (s[HEAD] - dt).max(0.0)
+            s[BLAST] = (s[BLAST] - dt).max(0.0)
+            s[PULSE] = (s[PULSE] - dt).max(0.0)
+            s[SLIDE] = (s[SLIDE] - dt).max(0.0)
+            s[RECOVER] = (s[RECOVER] - dt).max(0.0)
+        }
+    }
+    enter(mut s, home)
     // Survival waves have no deadline.
     if s[SURVIVAL] == 0.0 {
         // Derive the deadline from elapsed time with compensated subtraction.
@@ -1173,7 +1427,6 @@ pub fn rush_step(mut s: [f32], dt: f32, strafe: f32, forward: f32, yaw: f32, pit
         s[12] = tick - (s[CLOCK] - left)
         s[CLOCK] = left.max(0.0)
     }
-    let player = s[TEAM].to_u64() * SQUAD
     for n in 0..PLAYERS {
         let i = slot(n)
         s[i + FLASH] = (s[i + FLASH] - dt).max(0.0)
@@ -1181,45 +1434,17 @@ pub fn rush_step(mut s: [f32], dt: f32, strafe: f32, forward: f32, yaw: f32, pit
         s[i + DEAD] = (s[i + DEAD] - dt).max(0.0)
         s[GUARD + n] = (s[GUARD + n] - dt).max(0.0)
         if s[i + HP] > 0.0 {
-            let human = player == n
+            let human = manned(s, n)
+            if human { enter(mut s, n) }
             s[i + THINK] -= dt
             s[i + SPOTTED] = (s[i + SPOTTED] - dt).max(0.0)
-            s[i + COOLDOWN] = (s[i + COOLDOWN] - dt).max(0.0)
-            if s[i + RELOAD] > 0.0 {
-                let rate = if human && s[DRIVE] > 0.0 { 2.0f32 } else { 1.0f32 }
-                s[i + RELOAD] = (s[i + RELOAD] - dt * rate).max(0.0)
-                if s[i + RELOAD] == 0.0 { s[i + MAG] = if human { s[CAPACITY] } else { 24.0 } }
-            } else if human {
-                if s[CAPACITY] > 0.0 && (s[i + MAG] == 0.0 || (reload && s[i + MAG] < s[CAPACITY])) { s[i + RELOAD] = s[DURATION] }
-            } else if s[i + MAG] == 0.0 {
-                s[i + RELOAD] = 1.65
-            }
+            cool(mut s, i, human, dt, input(s, n, 6) > 0.0)
             if s[i + THINK] <= 0.0 { scan(mut s, n, human) }
             if human {
-                let (sn, cs) = yaw.sin_cos()
-                s[i + FX] = sn
-                s[i + FZ] = cs
-                s[i + PITCH] = pitch
-                let dx = strafe * cs + forward * sn
-                let dz = forward * cs - strafe * sn
-                let pace = (dx * dx + dz * dz).sqrt()
-                // A fresh press while sprinting commits to a short slide.
-                if crouch && s[HELD] == 0.0 && sprint && pace > 0.3 && s[RECOVER] == 0.0 {
-                    s[SLIDE] = 0.65
-                    s[RECOVER] = 1.25
-                    s[SLIDE_X] = dx / pace
-                    s[SLIDE_Z] = dz / pace
-                }
-                s[HELD] = if crouch { 1.0 } else { 0.0 }
-                let low = if crouch || s[SLIDE] > 0.0 { 1.0f32 } else { 0.0f32 }
-                s[CROUCH] += (low - s[CROUCH]) * (14.0 * dt).min(1.0)
-                if s[SLIDE] > 0.0 {
-                    move_cell(mut s, i, dt, s[SLIDE_X], s[SLIDE_Z], 7.0 + 11.0 * s[SLIDE])
-                } else {
-                    let speed = if crouch { 3.4f32 } else if s[SUIT] > 0.0 { 5.4f32 } else if sprint && !fire { 9.4f32 } else if n == RUNNER { 7.45f32 } else { 6.25f32 }
-                    move_cell(mut s, i, dt, dx, dz, speed)
-                }
-                if fire && !hold { shoot(mut s, n, true) }
+                rewind(mut s, n, input(s, n, 9))
+                drive(mut s, dt)
+                rewind(mut s, n, input(s, n, 9))
+                enter(mut s, home)
             } else {
                 bot(mut s, n, dt)
             }
@@ -1231,11 +1456,17 @@ pub fn rush_step(mut s: [f32], dt: f32, strafe: f32, forward: f32, yaw: f32, pit
             }
         }
     }
-    if s[HUNT] > 0.0 {
-        hunter(mut s, PLAYERS, dt)
-        hunter(mut s, PLAYERS + 1, dt)
+    for n in 0..PLAYERS {
+        if manned(s, n) {
+            enter(mut s, n)
+            if s[HUNT] > 0.0 {
+                hunter(mut s, PLAYERS, dt)
+                hunter(mut s, PLAYERS + 1, dt)
+            }
+            support(mut s, dt)
+        }
     }
-    support(mut s, dt)
+    enter(mut s, home)
     hazard(mut s, dt)
     if s[MATCH] > 0.0 {
         // A tie at the deadline runs on until the next kill.
@@ -1248,5 +1479,34 @@ pub fn rush_step(mut s: [f32], dt: f32, strafe: f32, forward: f32, yaw: f32, pit
     else if s[PHASE] == 0.0 && living(s, GERMS) == 0 { finish(mut s, BLOOD, 1.0) }
     else if s[CLOCK] == 0.0 {
         if s[PHASE] == 1.0 { finish(mut s, GERMS, 3.0) } else { finish(mut s, BLOOD, 4.0) }
-    } else if s[SURVIVAL] == 0.0 { interact(mut s, player, hold, dt) }
+    } else if s[SURVIVAL] == 0.0 { interact(mut s, dt) }
+}
+
+priv fn flag(on: bool) -> f32 { if on { 1.0 } else { 0.0 } }
+
+@export("rush_step")
+pub fn rush_step(mut s: [f32], dt: f32, strafe: f32, forward: f32, yaw: f32, pitch: f32, sprint: bool, fire: bool, reload: bool, hold: bool, crouch: bool) {
+    let row = INPUT + human_id(s) * 10
+    s[row] = strafe
+    s[row + 1] = forward
+    s[row + 2] = yaw
+    s[row + 3] = pitch
+    s[row + 4] = flag(sprint)
+    s[row + 5] = flag(fire)
+    s[row + 6] = flag(reload)
+    s[row + 7] = flag(hold)
+    s[row + 8] = flag(crouch)
+    step(mut s, dt)
+}
+
+// One step of a room; the host has filled every human's input row.
+@export("rush_room")
+pub fn rush_room(mut s: [f32], dt: f32) {
+    step(mut s, dt)
+    s[TICK] += 1.0
+    let row = HISTORY + s[TICK].to_u64() % AGES * PLAYERS * 2
+    for n in 0..PLAYERS {
+        s[row + n * 2] = s[slot(n)]
+        s[row + n * 2 + 1] = s[slot(n) + Z]
+    }
 }

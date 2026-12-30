@@ -79,8 +79,9 @@
     <div id="rank"></div>
     <div class="actions">
       <button id="start" class="primary" disabled>Loading…</button>
-      <button id="guide" class="secondary">How to play</button>
+      <button id="friends" class="secondary" disabled>Play with friends</button>
     </div>
+    <button id="guide">How to play</button>
     <output id="error" role="alert"></output>
   </main>
   <section id="hud" class="playing" aria-label="Round status">
@@ -138,6 +139,7 @@
       <p><strong>Deathmatch.</strong> Two squads of five. You respawn after 3 seconds, protected for 2 seconds or until you fire. First to 40 kills wins, or the leader after 5 minutes. If it is tied, the next kill wins.</p>
       <p><strong>Difficulty.</strong> Changes how accurate, quick and damaging enemies are, in every mode. XP stays the same.</p>
       <p><strong>Scoreboard.</strong> Hold Tab, or tap the score bar, to see kills, deaths and K:D.</p>
+      <p><strong>Rooms.</strong> Choose Play with friends, create a room and share its code or link. Up to 10 players join from phones or computers, and bots fill the rest. The match runs on the creator's device, so it should have the best connection and stay open. If the creator leaves, the room closes.</p>
       <h3>Killstreaks</h3>
       <p>Kills without dying: 2 reveal enemies, 3 bank a turret, 4 an airstrike on the nearest enemy, 5 Juggernaut armor and a minigun. Then it repeats. Press G to deploy the best one you have. Dying resets the streak, not banked rewards.</p>
       <h3>Weapons and rank</h3>
@@ -178,6 +180,23 @@
         <label>Button opacity<span class="slide"><input type="range" id="padAlpha" min="0.35" max="1" step="0.05"><output></output></span></label>
       </div>
     </div>
+    <div id="roomPanel" hidden>
+      <div id="roomJoin">
+        <label>Your name<input type="text" id="roomName" maxlength="12" placeholder="Player" autocomplete="off" spellcheck="false"></label>
+        <div class="actions"><button id="roomCreate" class="primary">Create room</button></div>
+        <p>Or join a friend's room. Phones and computers can play together.</p>
+        <div id="roomEntry"><input type="text" id="roomInput" maxlength="4" placeholder="Code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false"><div class="actions"><button id="roomEnter" class="secondary">Join room</button></div></div>
+      </div>
+      <div id="roomLobby" hidden>
+        <div id="roomHead"><div><small>Room code</small><strong id="roomCode"></strong></div><div class="actions"><button id="roomShare" class="secondary">Share link</button></div></div>
+        <div id="roomTeams"><div class="blood"><h3>Blood</h3><ol id="roomBlood"></ol></div><div class="germs"><h3>Germs</h3><ol id="roomGerms"></ol></div></div>
+        <div id="roomMine"><label>Your weapon<select id="roomGun"></select></label><div class="actions"><button id="roomSwap" class="secondary">Switch side</button></div></div>
+        <fieldset id="roomSettings"><label>Mode<select id="roomMode"></select></label><label>Arena<select id="roomArena"></select></label><label>Bot difficulty<select id="roomLevel"></select></label></fieldset>
+        <div class="actions"><button id="roomStart" class="primary">Start match</button></div>
+        <p id="roomWait" role="status"></p>
+      </div>
+      <p id="roomNote" role="status" hidden></p>
+    </div>
     <div id="routeMap" hidden>
       <svg viewBox="20 0 220 490" aria-hidden="true">
         <g id="anatomy" stroke-width="1.6">
@@ -211,7 +230,7 @@
         <p id="mapGoal"></p></div>
     </div>
     <div id="report"></div>
-    <div class="actions"><button class="primary" id="continue"></button><button class="secondary" id="quit">Main menu</button></div>
+    <div class="actions" id="closing"><button class="primary" id="continue"></button><button class="secondary" id="quit">Main menu</button></div>
     <div id="editor" hidden>
       <strong>Drag any button to move it</strong>
       <label>Size<input type="range" id="padScale" min="0.7" max="1.6" step="0.05"></label>

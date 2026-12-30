@@ -1,5 +1,5 @@
 import {program} from './gl.js';
-import {start,sites,players} from './arena.js';
+import {start,sites,players,self,shown} from './arena.js';
 
 const vert=`#version 300 es
 layout(location=0) in vec3 point;
@@ -61,8 +61,8 @@ export function createFire(gl,gain){
   let lastAcid=-1;
   return (s,v)=>{
     count=0;
-    const human=s[0]*5,h=start(human),weapon=s[1347],reduced=v.reduced;
-    const warning=s[1359]/1.5,blast=s[1362]/.6,tx=s[1360],tz=s[1361];
+    const human=s[self],h=start(human),weapon=s[1347],reduced=v.reduced;
+    const warning=s[shown+2]/1.5,blast=s[1362]/.6,tx=s[1360],tz=s[1361];
     const turret=s[1357]>=0?s[1358]/.14:0;
     const target=start(s[1357]),targetY=s[1357]===9 && s[1352]?2.3:1.55;
     // Store the emission time rather than tying the whole splash to a flash.
@@ -81,7 +81,7 @@ export function createFire(gl,gain){
       const drop=first?.19-.13*v.ads:.2,reach=first?1.15:1.56;
       const len=reach*cp+drop*sp;
       const x=s[i]+side*dz+len*dx,z=s[i+1]-side*dx+len*dz;
-      const y=(boss?2.3:1.55)-(n===human?.62*s[1350]:0)-drop*cp+reach*sp;
+      const y=(boss?2.3:1.55)-.62*s[1680+n]-drop*cp+reach*sp;
       const [r,g,b]=colors[id],light=f*(reduced?.48:1);
       point(x,y,z,light*r,light*g,light*b,0);
       point(s[i+13],s[i+14],s[i+15],light*r*.55,light*g*.55,light*b*.55,0);

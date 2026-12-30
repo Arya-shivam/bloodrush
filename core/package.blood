@@ -4,5 +4,5 @@ Package {
     entry: "rush.rush_reset"
     deps: []
     caps: []
-    ffi: Ffi { symbols: ["rush_reset", "rush_step", "rush_power", "rush_streak"] }
+    ffi: Ffi { symbols: ["rush_reset", "rush_step", "rush_room", "rush_seat", "rush_use", "rush_ghost", "rush_power", "rush_streak"] }
 }

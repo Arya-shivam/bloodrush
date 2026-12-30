@@ -1,8 +1,10 @@
 import {createRenderer} from './renderer.js';
 import {createBattleAudio,loadSounds} from './battle-audio.js';
-import {tiles,cols,sites,start,squad,players,mapOffset,words,stocks,arenas,selectArena,impacts,impactCount,impactSlots,hit,level,match} from './arena.js';
-import {map,updateHUD,clearHUD,killed,rankCard,scoreboard,text} from './hud.js';
+import {tiles,cols,sites,start,squad,players,mapOffset,words,stocks,arenas,selectArena,impacts,impactCount,impactSlots,hit,level,match,self,room,humans,guns,owners,deaths} from './arena.js';
+import {map,updateHUD,clearHUD,killed,rankCard,scoreboard,text,setNames} from './hud.js';
 import {createControls} from './controls.js';
+import {createHost,createGuest,presentAlone} from './net.js';
+import {createLobby} from './lobby.js';
 import {weapons,killXP,loadXP,saveXP} from './progress.js';
 
 const $=id=>document.getElementById(id);
@@ -18,6 +20,8 @@ let sim,ptr,s,renderer,audio,context,sounds;
 const recoil=[[.0125,.0042],[.0078,.0056],[.047,.012],[.058,.01],[.038,.012],[0,0],[.0046,.0058]];
 let climb=0,drift=0,debt=0,streakShots=0,rested=1,freeze=0,played=0;
 let playing=false,first=true,sound=true,team=0,watch=0;
+// seat is the fighter this player controls; link is set while in a room match.
+let seat=0,link=null,party=null,kept=null;
 let yaw=0,pitch=0,ads=0,moveX=0,moveZ=0,left=null,right=null;
 let combatUntil=0;
 let shoot=false,tapShot=false,zoom=false,hold=false,reload=false,sprinting=false;
@@ -32,13 +36,18 @@ function resetInput(){
   pressed('aim',false);pressed('sprint',false);
 }
 function resetView(){
-  resetInput();yaw=(1-team)*Math.PI;pitch=0;watch=team*squad;combatUntil=0;
+  resetInput();yaw=(1-team)*Math.PI;pitch=0;watch=seat;combatUntil=0;
   climb=drift=debt=streakShots=freeze=0;played=s[impactCount];renderer.fx.clear();clearHUD();
 }
 // The simulation reads its match options from the shared block on reset.
 function reset(){
   s[1344]=+survival;s[1345]=$('arena').selectedIndex;s[1346]=$('loadout').selectedIndex;
   s[level]=$('level').selectedIndex;s[match]=+(mode==='versus');
+  s[room]=+!!party;
+  if(party){
+    s[self]=seat;s.fill(0,humans,humans+players);
+    for(const p of party.roster){s[humans+p.seat]=1;s[guns+p.seat]=p.gun;}
+  }else seat=team*squad;
   sim.rush_reset(ptr,words,team,+solo);
 }
 function loadArena(){
@@ -109,30 +118,87 @@ function popup(title){
   const finished=title==='Match over';
   board(false);
   resetInput();
+  if(party && title==='Paused')title='Menu';
   $('heading').textContent=finished?(survival?'Overrun':s[2]===team?'Victory':'Defeat'):title;
   $('instructions').hidden=title!=='How to play';
   $('settings').hidden=title!=='Settings';
   $('routeMap').hidden=title!=='Body map';
   if(!$('routeMap').hidden)map(s,watch);
+  $('roomPanel').hidden=title!=='Play with friends';
   const stats=survival?[['Wave',s[9]]]:[['Blood',s[4]],['Germs',s[5]]];
-  stats.push(['Kills',s[start(team*squad)+11]],['XP',`+${earned}`]);
+  stats.push(['Kills',s[start(seat)+11]],['XP',`+${earned}`]);
   $('report').innerHTML=finished?`<div class="stats">${stats.map(([k,n])=>`<span class="plate"><b>${n}</b>${k}</span>`).join('')}</div>${rankCard(xp)}${scoreboard(s)}`:'';
   dialog.className=finished?survival || s[2]!==team?'lost':'won':'';
-  $('continue').textContent=finished?'Play again':playing?'Resume':'Back';
+  $('continue').textContent=finished?party?'Back to room':'Play again':playing?'Resume':'Back';
+  $('quit').textContent=party?'Leave room':'Main menu';
   $('quit').hidden=!playing;
-  dialog.showModal();$('continue').focus({preventScroll:true});dialog.scrollTop=0;
+  if(!$('roomPanel').hidden)lobby.draw();
+  dialog.showModal();$($('roomPanel').hidden?'continue':'close').focus({preventScroll:true});dialog.scrollTop=0;
   if(document.pointerLockElement)document.exitPointerLock();
   if(!finished)audio?.update(0,false,false);
 }
 function resume(){
-  if(playing && s[1]===3){restart(false);return;}
+  if(playing && s[1]===3){if(party)regroup();else restart(false);return;}
+  if(!$('roomPanel').hidden)lobby.leave();
   dialog.close();last=since=frames=0;
   if(playing){fillScreen();controls.sense();enableSound();canvas.focus({preventScroll:true});}
   wake();
 }
 dialog.oncancel=e=>{e.preventDefault();if(!controls.finish())resume();};
-$('continue').onclick=()=>playing && s[1]===3?restart(true):resume();
-$('quit').onclick=()=>restart(false);
+$('continue').onclick=()=>playing && s[1]===3 && !party?restart(true):resume();
+$('quit').onclick=()=>{
+  if(party){lobby.leave();disband();}
+  restart(false);
+};
+
+// A room match borrows the menu's choices and gives them back afterwards.
+function assemble(roster){
+  const chosen=[];
+  for(const p of roster)chosen[p.seat]=p.name;
+  setNames(chosen);
+}
+function muster({role,seat:mine,settings,roster}){
+  if(!kept)kept={arena:$('arena').selectedIndex,level:$('level').selectedIndex,mode,team};
+  $('arena').selectedIndex=settings.arena;$('level').selectedIndex=settings.level;
+  mode=settings.mode;solo=survival=false;team=Math.floor(mine/squad);seat=mine;
+  party={role,roster};assemble(roster);loadArena();
+  restart(true);
+  const wire={sim,ptr,words,s,send:lobby.send};
+  link=role==='host'?createHost(wire):createGuest(wire);
+  if(role==='host')for(const p of roster)if(p.id)link.seat(p.id,p.seat);
+}
+function disband(){
+  if(!party)return;
+  party=link=null;setNames();
+  $('arena').selectedIndex=kept.arena;$('level').selectedIndex=kept.level;
+  ({mode,team}=kept);kept=null;
+  solo=mode==='solo' || mode==='survival';survival=mode==='survival';
+  loadArena();
+}
+function regroup(){
+  disband();restart(false);lobby.finish();popup('Play with friends');
+}
+const lobby=createLobby({
+  begin:muster,gun:()=>$('loadout').selectedIndex,
+  end(){disband();restart(false);popup('Play with friends');},
+  binary(id,bytes){
+    if(!link)return;
+    if(party.role==='host')link.receive(id,bytes);else link.receive(bytes);
+  },
+  // Someone took over a bot, or left one behind, in the middle of a match.
+  joined(p,roster){
+    if(!party)return;
+    party.roster=roster;assemble(roster);
+    if(!p)return;
+    s[start(p.seat)+11]=s[deaths+p.seat]=0;s[guns+p.seat]=p.gun;
+    sim.rush_seat(ptr,words,p.seat,1);link.seat(p.id,p.seat);
+  },
+  left(p,roster){
+    if(!party)return;
+    link.drop(p.id);party.roster=roster;assemble(roster);
+  }
+});
+$('friends').onclick=()=>{lobby.guns(xp);lobby.draw();popup('Play with friends');};
 $('close').onclick=resume;
 for(const id in modes)$(id).onclick=()=>choose(id);
 $('side').onchange=()=>choose(mode);
@@ -269,8 +335,8 @@ window.addEventListener('mouseup',e=>{
   if(e.button===2)zoom=false;
 });
 const controls=createControls({
-  look,active:()=>playing && !dialog.open && s[start(team*squad)+4]>0,aiming:()=>zoom,
-  preview:()=>updateHUD(s,{index:team*squad,vp:new Float32Array(16),ads:0,reduced},time,true)
+  look,active:()=>playing && !dialog.open && s[start(seat)+4]>0,aiming:()=>zoom,
+  preview:()=>updateHUD(s,{index:seat,vp:new Float32Array(16),ads:0,reduced},time,true)
 });
 function trigger(id,v){
   if(v)firing.add(id);else firing.delete(id);
@@ -298,6 +364,8 @@ $('sprint').onclick=()=>{sprinting=!sprinting;pressed('sprint',sprinting);};
 $('reload').onclick=()=>{reload=true;};
 for(let k=0;k<rewards.length;k++){
   rewards[k].onclick=()=>{
+    // A guest asks the host, whose answer arrives with the next news.
+    if(party?.role==='guest'){link.use(k);if(sound && audio)audio.deploy();return;}
     const bank=s[stocks[k]];
     sim.rush_power(ptr,words,k);
     if(!sound || !audio || bank===s[stocks[k]])return;
@@ -306,6 +374,7 @@ for(let k=0;k<rewards.length;k++){
 }
 
 $('streak').onclick=()=>{
+  if(party?.role==='guest'){link.use(4);if(sound && audio)audio.deploy();return;}
   const bank=s[1369]+s[1370]+s[1371];
   sim.rush_streak(ptr,words);
   if(sound && audio && bank!==s[1369]+s[1370]+s[1371])audio.deploy();
@@ -323,7 +392,7 @@ function spatial(id,x,z,exploded=false){
 }
 // Play each impact the simulation has logged since the last step.
 function resolve(struck){
-  const human=team*squad,loud=sound && audio;
+  const human=seat,loud=sound && audio;
   let wet=false,dry=false;
   if(s[impactCount]-played>impactSlots)played=s[impactCount]-impactSlots;
   for(;played<s[impactCount];played++){
@@ -331,9 +400,10 @@ function resolve(struck){
     renderer.fx.event(s,e);
     const head=s[1364]>.6,boss=who===players-1 && s[1352];
     const foe=who<players && Math.floor(who/squad)!==team;
-    const mine=foe && s[14]===human;
-    if(kind===hit.kill)killed(s,who,mine && head,boss,mine);
-    if(kind===hit.kill && mine && !reduced)
+    const killer=s[owners+played%impactSlots],mine=foe && killer===human;
+    if(kind===hit.kill)killed(s,killer,who,mine && head,boss,mine);
+    // Holding the clock on a kill would stall everyone in a room.
+    if(kind===hit.kill && mine && !reduced && !party)
       freeze=Math.max(freeze,boss?.16:head || s[e+7]>5?.075:s[1347]===6?.02:.045);
     if(!loud)continue;
     const [pan,d]=heard(s[e+1],s[e+3]);
@@ -350,7 +420,7 @@ function resolve(struck){
   }
 }
 function tick(){
-  const p=start(team*squad),round=s[9],phase=s[1],clock=s[3],hp=s[p+4],kills=s[p+11],shield=s[41],plate=s[1372];
+  const p=start(seat),round=s[9],phase=s[1],clock=s[3],hp=s[p+4],kills=s[p+11],shield=s[41],plate=s[1372];
   const hits=s[21],strike=s[27],loading=s[p+6],user=s[7];
   const turret=s[1358],streak=s[1353],suit=s[1363],fired=s[p+20],weapon=s[1347];
   const aim=zoom && hp>0 && !s[p+6] && phase<2 && s[1347]!==5;
@@ -360,8 +430,12 @@ function tick(){
   const forward=moveZ+keys.has('KeyW')-keys.has('KeyS');
   const sprint=!aim && (sprinting || keys.has('ShiftLeft') || keys.has('ShiftRight'));
   settle();
-  sim.rush_step(ptr,words,stepTime,strafe,forward,yaw,pitch,+sprint,+(tapShot || shoot || keys.has('KeyF')),+reload,+(hold || keys.has('KeyE')),+(crouching || keys.has('KeyX')));
+  const row=[strafe,forward,yaw,pitch,+sprint,+(tapShot || shoot || keys.has('KeyF')),+reload,+(hold || keys.has('KeyE')),+(crouching || keys.has('KeyX'))];
+  const settled=!party || party.role==='host' || link.ready;
+  if(party)link.advance(row);else{sim.rush_step(ptr,words,stepTime,...row);presentAlone(s);}
   reload=tapShot=false;
+  // The first news from the host is a starting point, not a burst of events.
+  if(!settled){played=s[impactCount];for(let n=0;n<players;n++)shots[n]=s[start(n)+20];return;}
   if(phase<2){
     const won=s[1]>=2 && s[2]===team;
     const prize=50*won+100*(won && s[1]===3),points=killXP*(s[p+11]-kills)+prize;
@@ -376,13 +450,13 @@ function tick(){
   }
   if(!hp && s[p+4]>0){
     // Back in the fight: look the way the simulation faced us.
-    watch=team*squad;yaw=Math.atan2(s[p+2],s[p+3]);pitch=climb=drift=debt=0;
+    watch=seat;yaw=Math.atan2(s[p+2],s[p+3]);pitch=climb=drift=debt=0;
   }
   if(s[p+20]>fired)kick(weapon);
   resolve(s[21]>hits || s[27]>strike);
   if(!s[start(watch)+4]){
-    watch=team*squad;
-    for(let n=watch+1;n<(team+1)*squad;n++)if(s[start(n)+4]){watch=n;break;}
+    watch=seat;
+    for(let n=team*squad;n<(team+1)*squad;n++)if(s[start(n)+4]){watch=n;break;}
   }
   if(phase>=2)return;
   for(let n=0;n<players;n++){
@@ -393,14 +467,14 @@ function tick(){
       if(!reported)continue;
       renderer.fx.shot(s,n);
       if(!sound || !audio)continue;
-      if(n===team*squad)audio.shot(n,0,0,weapon,true);else spatial(n,s[j],s[j+1]);
+      if(n===seat)audio.shot(n,0,0,weapon,true);else spatial(n,s[j],s[j+1]);
     }
   }
   const tinks=renderer.fx.tinks;
   if(!sound || !audio){tinks.length=0;return;}
   for(let k=0;k<tinks.length;k+=3)audio.tink(...heard(tinks[k],tinks[k+1]),tinks[k+2]);
   tinks.length=0;
-  audio.health(s[p+4]/(team?75:100));
+  audio.health(s[p+4]/(team && !party?75:100));
   if(s[1358]>turret){const [pan,d]=heard(s[1355],s[1356]);audio.shot(10,pan,d+4);}
   if(s[1353]>streak && s[1353]%5!==1)audio.ready();
   if(s[21]>hits && s[21]%4===0)audio.ready();
@@ -409,7 +483,7 @@ function tick(){
     if(s[p+6]>loading)audio.reload(0,weapon);
     if(loading>.8 && s[p+6]<=.8)audio.reload(1,weapon);
     if(loading>.32 && s[p+6]<=.32)audio.reload(2,weapon);
-    if(user!==s[7] && s[7]===team*squad)audio.reload(1);
+    if(user!==s[7] && s[7]===seat)audio.reload(1);
   }
   if(s[p+4]<hp)audio.hurt();
   else if(s[41]<shield || s[1372]<plate)audio.flesh(false,true,0,0,false);
@@ -471,7 +545,8 @@ function frame(now){
   request=0;
   if(document.hidden)return;
   const dt=last?Math.min(.25,(now-last)/1000):0;last=now;
-  if(!dialog.open){
+  // A room goes on behind an open menu.
+  if(!dialog.open || party){
     time+=dt;
     if(playing){
       // A few frames of stillness on a kill let the hit land.
@@ -495,9 +570,10 @@ function frame(now){
   const v=renderer.draw(s,time,playing?watch:-1,first || ads>.1,ads,reduced,!reduced && $('blur').checked);
   if(playing){
     updateHUD(s,v,time,first || ads>.1);
+    if(party?.role==='guest' && link.silence>1500)text('hint','Waiting for the host');
     if(s[1]===3 && !dialog.open)popup('Match over');
   }
-  if(!dialog.open && (playing || !reduced))wake();
+  if((!dialog.open || party) && (playing || !reduced))wake();
 }
 canvas.onwebglcontextlost=e=>{e.preventDefault();if(playing && !dialog.open)popup('Paused');};
 canvas.onwebglcontextrestored=()=>location.reload();
@@ -513,8 +589,9 @@ try{
   let saved;
   try{saved=localStorage.getItem('bloodrush:graphics');}catch{}
   setQuality(['high','low'].includes(saved)?saved:'auto');
-  $('start').disabled=false;$('start').textContent='Start match';
+  $('start').disabled=$('friends').disabled=false;$('start').textContent='Start match';
   restart(false);
+  if(lobby.invited)$('friends').click();
 }catch(error){
   console.error(error);$('start').hidden=true;
   $('error').textContent=`Unable to start: ${error.message}`;

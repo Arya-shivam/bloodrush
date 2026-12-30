@@ -1,5 +1,5 @@
 import {program} from './gl.js';
-import {solid,size,players,start,squad,hit} from './arena.js';
+import {solid,size,players,start,squad,hit,self} from './arena.js';
 
 const {random,floor,abs,min,max,sin,cos,exp,hypot,PI}=Math;
 const spread=a=>(random()*2-1)*a;
@@ -374,7 +374,7 @@ export function createImpacts(gl,gain,view){
 
   function event(s,e){
     const kind=s[e],x=s[e+1],y=s[e+2],z=s[e+3],dx=s[e+4],dz=s[e+5],who=s[e+6],force=s[e+7];
-    const human=s[0]*squad,color=fluids[who],own=who===human && view.index===human;
+    const human=s[self],color=fluids[who],own=who===human && view.index===human;
     if(kind===hit.body || kind===hit.head){
       const i=start(who),boss=who===players-1 && s[1352];
       if(own){
@@ -464,7 +464,7 @@ export function createImpacts(gl,gain,view){
 
   // Every report lights the room; the player's own also moves shells and smoke.
   function shot(s,n){
-    const i=start(n),human=n===s[0]*squad,weapon=human?s[1347]:0;
+    const i=start(n),human=n===s[self],weapon=human?s[1347]:0;
     if(weapon===5){if(human)shake=min(1.2,shake+.08);return;}
     const own=n===view.index && view.first;
     let x,y,z;

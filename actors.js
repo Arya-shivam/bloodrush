@@ -1,4 +1,4 @@
-import { sites, start, squad as squadSize, players, guard } from './arena.js';
+import { sites, start, squad as squadSize, players, guard, self, shown } from './arena.js';
 import { program } from './gl.js';
 import { roomLight } from './world.js';
 
@@ -909,7 +909,7 @@ export function createActors(gl,gain) {
     count=0;bossInstance=-1;pulse=0;
     instances.fill(0);wounds.fill(0);
     const preview=view.index<0;
-    const human=s[0]*squadSize, bossId=!preview && s[1352]?players-1:-1;
+    const human=s[self], bossId=!preview && s[1352]?players-1:-1;
     // Conservative clip bounds include the extended muzzle and cast shadow.
     const horizontal=hypot(1,view.focal/view.aspect);
     for (let id=0;id<players;id++) {
@@ -917,7 +917,7 @@ export function createActors(gl,gain) {
       if (blood && id!==0 && s[40]===1) continue;
       const i=start(id);
       let x=s[i], y=boss?2.3:1.55, z=s[i+1], dx=s[i+2], dz=s[i+3];
-      if(controlled)y-=.62*s[1350];
+      y-=.62*s[1680+id];
       if (preview) {
         const spot=s[0]?germLineup[id-squadSize]:bloodLineup[id];
         if (!spot) continue;
@@ -974,12 +974,12 @@ export function createActors(gl,gain) {
       pulse=reduced?.79+.21*beat:.21+1.5*beat**4;
       action[k]=0; action[k+1]=0; action[k+3]=pulse;
     }
-    if(s[25]>0 && s[1]<2){
+    if(s[shown]>0 && s[1]<2){
       for(let id=players;id<players+2;id++){
         const i=start(id);
         // A hunter rounding a tight corner must not engulf the near plane.
         if((s[i]-view.x)**2+(s[i+1]-view.z)**2<1.44)continue;
-        instances[hunterModel+s[0]]++;
+        instances[hunterModel+s[shown]-1]++;
         const k=count++*4,t=reduced?0:time*6+id*PI;
         const dir=Math.atan2(s[i+9],s[i+10]);
         pose[k]=s[i];pose[k+1]=1.06+(id-players)*.85+.11*sin(t);pose[k+2]=s[i+1];pose[k+3]=0;
@@ -988,7 +988,7 @@ export function createActors(gl,gain) {
         action[k]=0;action[k+1]=s[i+7]/.18;action[k+2]=t;action[k+3]=sin(t);
       }
     }
-    if(!preview && s[1354]>0){
+    if(!preview && s[shown+1]>0){
       const x=s[1355],z=s[1356],target=s[1357];
       if(!view.first || (x-view.x)**2+(z-view.z)**2>1.25**2){
         const k=count++*4;

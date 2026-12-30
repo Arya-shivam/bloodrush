@@ -1,5 +1,5 @@
 import {program} from './gl.js';
-import {start} from './arena.js';
+import {start,self} from './arena.js';
 import {roomLight} from './world.js';
 
 // Model space: receiver at the origin, bore along +Z, optic on the Y axis.
@@ -653,7 +653,7 @@ export function createRifle(gl) {
   let fired=-1,spin=0,lastFrame=0,shots=0,push=0,twist=0,cant=0;
   return function draw(s,view) {
     const {index,time,aspect,reduced}=view,i=start(index);
-    const human=index===s[0]*5,id=human?s[1347]:0,spec=weapons[id],model=models[id];
+    const human=index===s[self],id=human?s[1347]:0,spec=weapons[id],model=models[id];
     const ads=id===5?0:view.ads,hip=1-ads;
     const shot=s[i+7]/.105;
     // Let the mechanical cycle finish after the short simulation flash.
