@@ -1,0 +1,139 @@
+@font-face{font-family:Sprint;src:url(display.ttf)}
+@font-face{font-family:Barlow;src:url(barlow.ttf)}
+:root{color-scheme:dark;--red:#ff3449;--ice:#81f3ff;--lime:#c8ff81;--gold:#ffc861;--ink:#0a0a12f2;--pad:clamp(20px,4vw,74px);font:16px Barlow,Arial,sans-serif;color:#fff8f4;background:#110408}
+*{box-sizing:border-box}body{margin:0;overflow:hidden;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+[hidden],body[data-mode=menu] .playing,body[data-mode=play] :is(#menu,footer,#shade,#brand),.off,[aria-pressed=false] .on{display:none!important}[aria-pressed=false] .off{display:block}
+#scene,#shade,#hud{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#scene{pointer-events:auto}#scene:focus{outline:none}
+#shade{background:linear-gradient(90deg,#090208f5,#10030cbb 36%,#14060a0d 74%),linear-gradient(#14020c66,transparent 32%,transparent 68%,#0c0109cd)}
+#sprite{position:absolute;width:0;height:0}
+header,footer,#tools,#brand,button,.actions,.eyebrow,label,#teams,#scores{display:flex;align-items:center}
+button,select{font:inherit;cursor:pointer;color:inherit;pointer-events:auto;touch-action:none}
+button{justify-content:center;gap:10px;background:none;border:0;padding:0;min-height:44px;transition:transform .12s}
+button:active{transform:scale(.95)}button:disabled{cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.blood{color:#ff7b82}.germs{color:var(--lime)}
+
+/* Chamfered plate: a glowing edge behind a dark face. */
+.plate,.icon,#teams button,.actions button{--edge:#ffffff55;--face:var(--ink);--cut:11px;position:relative;isolation:isolate}
+:is(.plate,.icon,#teams button,.actions button)::before,:is(.plate,.icon,#teams button,.actions button)::after{content:"";position:absolute;z-index:-1;inset:0;background:var(--edge);transition:background .15s;clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+:is(.plate,.icon,#teams button,.actions button)::after{inset:1.5px;background:var(--face)}
+
+/* Menu */
+header,footer{position:fixed;left:var(--pad);right:var(--pad);pointer-events:none;z-index:3}
+header{top:clamp(18px,4vh,48px)}footer{bottom:4vh;gap:clamp(14px,2.6vw,46px);font-size:15px;color:#f8dddc}footer span{display:flex;align-items:center;gap:9px}
+#tools{margin-left:auto;gap:8px}.icon{width:44px;--cut:9px}#camera[aria-pressed=true]{color:var(--ice);--edge:var(--ice)}
+#brand,.eyebrow{font-weight:700;letter-spacing:.18em;text-transform:uppercase}
+#brand{gap:14px;font-size:15px}#brand svg{width:84px;height:34px;color:var(--red);stroke-width:2.5}
+#menu{position:absolute;left:7.5vw;top:49%;transform:translateY(-50%)}.eyebrow{gap:14px;font-size:clamp(13px,1vw,17px)}.eyebrow i{width:34px;height:3px;background:var(--red);transform:skew(-24deg)}.eyebrow b{color:var(--red)}
+h1,h2,h3,#clock,#outcome,#health,#ammo,#scores b,#teams span,.stats b,.rank strong,#medal strong{font-family:Sprint,Impact,sans-serif;font-weight:normal;text-transform:uppercase;letter-spacing:-.02em;line-height:.94}
+h1{font-size:min(12.5vw,20vh);margin:.05em 0 .14em -.025em;letter-spacing:-.035em}h1 span{color:var(--red)}
+p{font-size:clamp(17px,1.35vw,24px);line-height:1.45;color:#eddadc;margin:0}p strong{font-weight:normal;color:white}#brief{max-width:min(85vw,39ch)}
+#teams,.actions,#setup{width:min(440px,85vw);gap:9px}#teams{margin:clamp(14px,3vh,34px) 0 12px}
+#teams button{flex:1;flex-direction:column;gap:4px;min-height:clamp(74px,12vh,96px);padding:9px 4px;font-size:12px;font-weight:700;text-transform:uppercase;white-space:nowrap;color:#e6cfd3}
+#teams svg{width:27px;height:27px}#teams span{font-size:22px;color:white}
+#teams button[aria-pressed=true]{--edge:currentColor;color:var(--tone);transform:translateY(-3px)}
+#teams button[aria-pressed=true]::after{background:linear-gradient(#0000,color-mix(in srgb,var(--tone) 42%,#0000)),#150a11}
+#blood{--tone:#ff8790}#germs{--tone:var(--lime)}#solo{--tone:var(--gold)}#survival{--tone:#d8b6ff}
+#setup{display:flex;margin-bottom:10px}
+#setup label{flex:1;min-width:0;flex-direction:column;align-items:stretch;gap:4px;padding:0;border:0;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#cfeef2}
+select{padding:8px;background:#0d0c15;border:1px solid #fff4;border-bottom:2px solid var(--ice);border-radius:0}#setup select{width:100%;min-height:40px;padding:8px 3px;font-size:13px;text-overflow:ellipsis}#setup label:last-child{flex:1.2}
+.actions button{flex:1;min-height:clamp(50px,6.8vh,64px);padding:0 14px;font-size:17px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.actions .primary{--edge:#ffa3ab;--face:linear-gradient(#ff3c51,#c30f28)}.actions .secondary{--edge:#81f3ff99}
+@media(hover:hover){.primary:hover{--face:linear-gradient(#ff6676,#de1934)}:is(.secondary,.icon,#teams button,#map):hover{--edge:var(--ice)}.actions button:hover{transform:translateY(-2px)}}
+kbd{display:inline-block;background:#0a0a12;color:white;padding:3px 7px;min-width:24px;font:bold 12px/1.2 Barlow,Arial,sans-serif;text-align:center;border:1px solid #81f3ff88;border-bottom-width:2px;border-radius:3px;text-transform:uppercase}
+.rank{display:flex;align-items:center;gap:12px;width:min(440px,85vw);margin-bottom:14px}.rank svg{width:50px;height:54px;color:var(--gold);fill:#2b1c09;stroke-width:3.5;flex:none}.rank svg path{fill:none}
+.rank>div{flex:1}.rank strong{display:block;font-size:21px;color:var(--gold)}.rank small{font-size:13px;color:#ead9c4}
+.track{display:block;height:7px;margin:5px 0 3px;background:#ffffff26;transform:skew(-24deg)}.track i{display:block;height:100%;background:linear-gradient(90deg,#ff8a3c,var(--gold));transform-origin:left;animation:fill .8s ease-out}
+#error{display:block;max-width:80vw;color:#ffb0aa}
+
+/* Battle HUD */
+body[data-mode=play] header{right:2.5vw;top:3vh}body[data-mode=play] .icon{width:39px;min-height:39px}
+#hud{z-index:1;font-size:13px;font-weight:700;line-height:1.25;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 1px 5px #080106;background:linear-gradient(#090309b3,transparent 22%,transparent 79%,#0b040975)}#hud>div,#map{position:absolute}
+#map{left:2.5vw;top:3vh;--edge:#81f3ff99;padding:7px;display:grid;gap:5px;width:clamp(130px,14vw,210px);font-size:12px;font-weight:700;text-transform:uppercase}#map canvas,#largeRadar{display:block;width:100%}#map kbd{padding:0 4px;min-width:19px}#map.scanning{--edge:var(--ice);filter:drop-shadow(0 0 9px #80eaff)}
+#top,#result,#callout,#support,#medal,#confirm{left:50%;transform:translateX(-50%);text-align:center}#top{top:2.3vh}
+#scores{gap:12px;justify-content:center}#clock{font-size:clamp(38px,5.3vh,60px);min-width:2.3em}#scores b{font-size:36px;min-width:.8em}
+.crew{display:flex;gap:4px;width:131px}#crew0{flex-direction:row-reverse}.crew i{display:grid;place-items:center;width:23px;height:26px;background:currentColor;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);transition:background .3s}
+.crew svg{width:14px;height:14px;color:#12070c;stroke-width:2.6}.crew .me{background:white}.crew .dead{background:#ffffff26}.crew .dead svg{color:#ffffff59}
+.survival #scores b{visibility:hidden}
+#round{font-size:12px;color:#f5d7cc;margin-top:5px}#objective{margin-top:8px;font-size:14px;color:#fff3d5}
+#feed{right:2.5vw;top:calc(3vh + 54px);display:grid;gap:5px;justify-items:end}#feed div{display:flex;align-items:center;gap:8px;padding:4px 10px;background:linear-gradient(90deg,#0a0a1270,var(--ink));border-right:3px solid #fff5;animation:slide .18s ease-out}#feed .mine{border-color:var(--gold)}#feed svg{width:16px;height:16px}
+#marks{inset:0;overflow:hidden}#marks span{position:absolute;left:0;top:0;width:0;display:flex;justify-content:center;white-space:nowrap;font-size:12px;text-shadow:1px 1px 4px black}
+#marks .site{font:19px Sprint,Impact,sans-serif;letter-spacing:0;background:var(--ink);border:2px solid currentColor;width:34px;height:34px;align-items:center;margin:-17px 0 0 -17px;border-radius:9px 0}
+#reticle,#hit,#damage{left:50%;top:50%;transform:translate(-50%,-50%)}#reticle{width:5px;height:5px;border-radius:50%;background:white;box-shadow:0 0 3px 1px #330517,0 -10px #fff,0 10px #fff,10px 0 #fff,-10px 0 #fff}#reticle.aiming{box-shadow:0 0 3px 1px #341200}
+#hit{width:31px;height:31px;color:white;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat;mask-image:radial-gradient(circle,transparent 7px,black 8px)}
+#hit.head{color:#ffd35c}#hit.kill{color:#ff4326;width:40px;height:40px;background-size:100% 3px,3px 100%}
+#damage{width:135px;height:135px;border-top:5px solid #ff3320;border-radius:50%}
+#confirm{top:calc(50% + 41px);color:#ffe18b;letter-spacing:.12em}
+#medal{top:calc(50% + 48px)}#medal>div{--edge:var(--ice);display:grid;grid-template-columns:auto auto;align-items:center;gap:0 11px;padding:7px 20px 7px 13px;text-align:left;white-space:nowrap;animation:medal 1.7s both}
+#medal svg{grid-row:span 2;width:32px;height:32px;color:var(--ice)}#medal strong{font-size:25px}#medal b{color:var(--gold)}#medal .gold{--edge:var(--gold)}#medal .gold svg{color:var(--gold)}
+#vitals,#weapon{bottom:4vh;padding:11px 16px;width:230px}#vitals{left:2.5vw;--edge:currentColor}#weapon{right:2.5vw;text-align:right;--edge:var(--ice)}
+#vitals{display:grid;grid-template-columns:auto 1fr;column-gap:11px;align-items:center}.emblem{grid-row:span 2;width:40px;height:40px}#role{color:#fff}
+#health,#ammo{font-size:44px;color:white}#capacity{font-size:17px;margin-left:5px}#gunState{display:block}#gun{position:absolute;left:14px;bottom:31px;width:92px;height:31px;fill:var(--ice);stroke:none}
+#bar,#mag{--n:10;grid-column:1/-1;position:relative;height:11px;margin-top:6px;background:#ffffff2b;mask:repeating-linear-gradient(90deg,#000 0 calc(100%/var(--n) - 2px),#0000 0 calc(100%/var(--n)))}
+#bar i,#mag i{position:absolute;inset:0;transform-origin:left}#bar i:first-child{background:#fff;transition:transform .45s .3s}#bar i:last-child{background:currentColor}#mag i{background:var(--ice)}
+#vitals.low{color:#ff3b45;animation:alarm .7s infinite alternate}#weapon.low,#weapon.loading{--edge:#ff9a4d;color:#ffb882}#weapon.low #ammo{color:#ff9a4d}:is(#weapon.low,#weapon.loading) #mag i{background:#ff9a4d}:is(#weapon.low,#weapon.loading) #gun{fill:#ff9a4d}
+#support{bottom:3.4vh;display:flex;align-items:flex-end;gap:20px}#rewards{display:flex;gap:7px}
+.skill{--tone:var(--ice);display:grid;justify-items:center;gap:1px;width:78px;color:#c2ccd3;text-shadow:inherit;letter-spacing:.02em;text-transform:uppercase;font-size:12px;font-weight:700}
+.skill .cell{position:relative;display:grid;place-items:center;width:62px;height:66px;margin-bottom:3px}#streak{--tone:var(--gold);width:92px}#streak .cell{width:70px;height:75px}
+.hex{position:absolute;inset:0;width:100%;height:100%;color:#ffffff40;fill:#0a0d15e0;stroke-width:4}.ring{color:var(--tone);fill:none;stroke-width:6;stroke-linecap:butt;stroke-dasharray:0 100;transition:stroke-dasharray .2s}
+.glyph{position:relative;width:29px;height:29px}.skill b{position:absolute;z-index:1;right:-3px;top:-1px;padding:0 4px;background:#0a0a12;color:var(--gold);font-size:14px}.skill b:empty{display:none}.skill kbd{position:absolute;bottom:-4px;padding:0 5px;min-width:20px}
+.skill strong{white-space:nowrap}.skill small{font-size:12px;color:#d6dfe3}.skill.active{color:var(--tone)}
+.skill:disabled{pointer-events:none}.skill:enabled{color:white}.skill:enabled small{color:var(--tone)}.skill:enabled .hex{fill:color-mix(in srgb,var(--tone) 38%,#0a0d15)}
+.skill:enabled .cell{animation:ready .45s ease-out}.skill:enabled .cell::before{content:"";position:absolute;inset:-14px;background:radial-gradient(closest-side,var(--tone),#0000);opacity:.6;animation:glow 1s infinite alternate}
+#callout{bottom:calc(3.4vh + 132px);font-size:15px;min-width:270px;max-width:80vw;text-shadow:0 1px 3px black,0 1px 12px black}progress{display:block;appearance:none;width:100%;height:12px;margin-top:8px;border:1px solid var(--ice);background:var(--ink)}progress::-webkit-progress-bar{background:none}progress::-webkit-progress-value{background:var(--ice)}progress::-moz-progress-bar{background:var(--ice)}
+#result{top:30%;width:100%;padding:24px 12px;color:var(--ice);background:linear-gradient(currentColor,currentColor) top/62% 2px no-repeat,linear-gradient(currentColor,currentColor) bottom/62% 2px no-repeat,linear-gradient(90deg,transparent,#0a0a12f0 30%,#0a0a12f0 70%,transparent)}#result.lost{color:var(--red)}#result strong{animation:ready .3s ease-out}#outcome{display:block;font-size:clamp(46px,6vw,88px);color:white}#why{color:white}#prize{display:block;margin-top:6px;font-size:21px;color:var(--gold)}
+#stick{width:108px;height:108px;border:2px solid var(--ice);border-radius:50%;transform:translate(-50%,-50%);background:#0a0d1566;pointer-events:none}#stick i{position:absolute;inset:32%;border-radius:50%;background:#dffcffcc}#hud>#touch{display:none}
+#fps{position:fixed;z-index:2;bottom:3px;right:10px;font-size:11px}
+
+/* Dialogs */
+dialog{width:min(92vw,520px);max-height:92dvh;padding:clamp(22px,3vw,38px);touch-action:pan-y;color:inherit;border:1px solid #81f3ff55;--tone:var(--ice);background:linear-gradient(var(--tone),var(--tone)) 0 0/84px 4px no-repeat,linear-gradient(var(--tone),var(--tone)) 0 0/4px 44px no-repeat,linear-gradient(var(--tone),var(--tone)) 100% 100%/84px 4px no-repeat,linear-gradient(var(--tone),var(--tone)) 100% 100%/4px 44px no-repeat,linear-gradient(135deg,#260e17,#0a0a12 65%)}
+dialog.lost{--tone:var(--red)}dialog.won{--tone:var(--gold)}dialog::backdrop{background:#090108c7}
+dialog .eyebrow{font-size:13px}h2{font-size:clamp(38px,5vw,60px);margin:.3em 0}h3{font-size:24px;margin:22px 0 8px;color:var(--ice)}dialog p{font-size:16px;margin:12px 0}dialog .actions{margin-top:24px;width:100%}dialog #close{position:absolute;right:14px;top:14px}
+label{justify-content:space-between;padding:13px 0;border-bottom:1px solid #ffffff30}
+input{appearance:none;cursor:pointer;width:50px;height:26px;margin:0;background:linear-gradient(#d3dde1,#d3dde1) 4px 50%/18px 16px no-repeat #ffffff24;border:1px solid #fff6;transform:skew(-14deg);transition:background-position .15s}input:checked{background-color:#17707c;background-position:26px 50%;border-color:var(--ice)}
+.stats{display:flex;gap:8px;margin-bottom:18px}.stats span{flex:1;padding:12px 4px;text-align:center;font-size:13px;font-weight:700;text-transform:uppercase}.stats b{display:block;font-size:34px;margin-bottom:4px}dialog .rank{width:100%;margin:0}
+#viruses{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;font-size:14px;margin:0}#viruses dd{margin:0;color:#efdee6}#viruses dt:nth-of-type(1){color:var(--lime)}#viruses dt:nth-of-type(2){color:var(--ice)}#viruses dt:nth-of-type(3){color:#d8b6ff}#viruses dt:nth-of-type(4){color:#ffba7a}#viruses dt:nth-of-type(5){color:#ff8297}
+dialog:has(#routeMap:not([hidden])){width:min(92vw,640px)}#routeMap{display:grid;grid-template-columns:30% 1fr;align-items:center;gap:5%}#routeMap svg{width:100%;height:clamp(200px,46dvh,435px)}#largeRadar{margin:14px 0 0}#routeMap p{font-size:14px}
+
+@keyframes fill{from{transform:scaleX(0)}}
+@keyframes slide{from{transform:translateX(24px);opacity:0}}
+@keyframes ready{40%{transform:scale(1.24)}}
+@keyframes glow{to{opacity:.2}}
+@keyframes alarm{to{--edge:#fff;filter:brightness(1.55)}}
+@keyframes medal{0%{transform:scale(1.7);opacity:0}9%{transform:scale(.94);opacity:1}14%,82%{transform:none;opacity:1}100%{transform:translateY(-12px);opacity:0}}
+
+@media(max-width:1100px){#vitals,#weapon{width:176px}#gun{width:66px;height:22px}#health,#ammo{font-size:36px}.skill{width:68px;font-size:11px}#support{gap:8px}#rewards{gap:2px}}
+@media(max-height:680px){.rank{margin-bottom:9px}#teams button{min-height:66px;padding:6px 4px}#teams svg{width:21px;height:21px}h1{font-size:min(12vw,17vh)}}
+/* Thumb layout: round action buttons sit under the right thumb. */
+@media(pointer:coarse),(max-width:800px){
+  footer,kbd,#map kbd{display:none}#tools{gap:5px}.icon,body[data-mode=play] .icon{width:36px;min-height:36px}#brand svg{width:42px}#brand{font-size:11px;gap:5px}
+  #hud{font-size:11px}#map{width:107px;font-size:10px}
+  #hud>#touch{display:block;right:12px;bottom:12px;width:200px;height:146px}
+  #touch button{position:absolute;flex-direction:column;gap:0;width:49px;height:49px;font-size:10px;letter-spacing:0;text-transform:uppercase;font-weight:700;background:#0a0d15c9;border:2px solid #ffffff80;border-radius:50%}
+  #touch #fire{right:0;bottom:0;width:80px;height:80px;font-size:12px;background:radial-gradient(#ff4a5ce0,#a80d22e0);border-color:#ffb0b6}#fire svg{width:30px;height:30px}
+  #crouch{right:16px;bottom:90px}#reload{right:74px;bottom:72px}#aim{right:89px;bottom:12px}#sprint{right:148px;bottom:12px}#use{right:133px;bottom:72px}
+  #touch button[aria-pressed=true],#touch .hot{border-color:var(--ice);color:var(--ice)}#touch .hot{background:#17707c}
+  .skill{width:58px;font-size:10px;letter-spacing:0}.skill small{font-size:10px}.skill .cell,#streak .cell{width:46px;height:49px}#streak{width:62px}.glyph{width:22px;height:22px}#support{gap:4px;bottom:170px}#rewards{gap:0}
+  #vitals,#weapon{bottom:262px;width:136px;padding:8px 11px}#health,#ammo{font-size:29px}.emblem{width:25px;height:25px}#gun{width:50px;height:17px;left:11px;bottom:26px}#bar,#mag{height:8px;margin-top:4px}
+  #callout{bottom:338px;font-size:12px;min-width:0;width:70%}
+  #scores{gap:8px}#scores b{font-size:26px}#clock{font-size:32px}.crew{width:78px;gap:2px}.crew i{width:14px;height:16px}.crew svg{width:9px;height:9px}#round{font-size:10px}#objective{font-size:11px;margin-top:4px}
+  #medal strong{font-size:19px}#medal svg{width:25px;height:25px}
+}
+@media(max-width:680px){body[data-mode=play] #tools{display:grid;grid-template-columns:repeat(2,36px)}body[data-mode=play] #full{display:none}#map{width:24vw;font-size:9px}#feed{top:calc(3vh + 135px)}
+  #scores{display:grid;grid-template-columns:1fr auto 1fr;gap:3px}#clock{order:2}#bs{order:1}#gs{order:3}#crew0{order:4}#crew1{order:6}#round{max-width:46vw;margin-inline:auto}#objective{max-width:46vw;margin-inline:auto}#scores::after{content:"";order:5}.crew{width:62px;gap:1px}.crew i{width:11.6px;height:13px}.crew svg{width:8px;height:8px}#clock{min-width:0}}
+@media(max-aspect-ratio:4/5) and (max-width:800px){#vitals,#weapon{left:10px;right:auto;bottom:12px}#weapon{bottom:89px}#callout{bottom:248px}#medal{top:calc(50% - 118px)}#setup label:last-child{flex:1.45}}
+@media(max-width:380px){#teams button{font-size:10px}#setup select{font-size:12px}}
+@media(max-aspect-ratio:4/5){#shade{background:linear-gradient(#12020a88,transparent 18%,#10030a44 35%,#120208dc 59%,#0b0006 100%)}#menu{left:6vw;top:auto;bottom:5%;transform:none}h1{font-size:20vw}p{font-size:16px}.eyebrow{font-size:11px;gap:8px}#teams,.actions,#setup{gap:6px}#teams span{font-size:19px}#teams button{font-size:11px}.actions button{font-size:15px}#routeMap .eyebrow{letter-spacing:0}#routeMap p{font-size:12px}}
+@media(max-height:590px){
+  #menu{top:52%}h1{font-size:min(12vw,15vh)}p{font-size:14px}#teams{margin:8px 0}#teams button{min-height:52px;gap:1px;padding:4px}#teams svg{width:16px;height:16px}#teams span{font-size:17px}.actions button{min-height:39px}#brand,footer,#menu .eyebrow{display:none}#setup label{gap:2px;font-size:10px}#setup{margin-bottom:5px}#setup select{min-height:32px;padding:3px}.rank{margin-bottom:5px}.rank svg{width:30px;height:32px}.rank strong{font-size:16px}.rank small{font-size:11px}.track{height:5px;margin:3px 0 1px}
+  #result{top:24%;padding:12px}
+}
+@media(max-height:590px) and (pointer:coarse),(max-height:590px) and (max-width:800px){
+  #map{width:105px}#gun{display:none}#role{white-space:nowrap;letter-spacing:0;font-size:10px}
+  #vitals,#weapon{bottom:12px;width:116px}#vitals{left:12px}#weapon{right:auto;left:134px}
+  #support{bottom:8px;left:258px;transform:none}.skill,#streak{width:47px}.skill strong{font-size:9px}.skill .cell,#streak .cell{width:40px;height:43px}
+  #callout{bottom:86px;left:40%;width:40vw}#medal{top:calc(50% + 22px)}#confirm{top:calc(50% + 24px)}
+}
+@media(max-height:590px) and (max-width:740px){#weapon{left:12px;bottom:86px}#support{left:138px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}#medal>div{animation:none}}

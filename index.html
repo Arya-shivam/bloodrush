@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#140308">
+  <title>Bloodrush — Heart Siege</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff3144' d='M16 1Q3 15 4 21a12 11 0 0024 0Q29 15 16 1'/%3E%3C/svg%3E">
+  <link rel="preload" as="font" href="display.ttf" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="game.css">
+</head>
+<body data-mode="menu">
+  <svg id="sprite" aria-hidden="true">
+    <symbol id="hex" viewBox="0 0 72 77"><path pathLength="100" d="M36 4 66 21V56L36 73 6 56V21Z"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12l7-7"/></symbol>
+    <symbol id="i-cells" viewBox="0 0 24 24"><circle cx="8" cy="9" r="5.5"/><circle cx="16" cy="16" r="5.5"/><path d="M6.5 9h3m5 7h3" stroke-width="3.4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6q-1 6-8 9-7-3-8-9V6z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12q10-13 20 0-10 13-20 0z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+    <symbol id="i-turret" viewBox="0 0 24 24"><path d="M4 9h10v5H4zM14 11.5h8M8 14l-4 7m5-7 5 7M6 9V5h5v4"/></symbol>
+    <symbol id="i-strike" viewBox="0 0 24 24"><path d="M12 2l2 7 8 5v2l-8-2-.5 5 2.5 2v1l-4-1-4 1v-1l2.5-2-.5-5-8 2v-2l8-5z"/></symbol>
+    <symbol id="i-armor" viewBox="0 0 24 24"><path d="M5 20V10a7 7 0 0 1 14 0v10h-5v-5h-4v5zM5 11h5m4 0h5"/></symbol>
+    <symbol id="i-skull" viewBox="0 0 24 24"><path d="M5 11a7 7 0 0 1 14 0v4l-3 1v4H8v-4l-3-1z"/><path d="M9.5 11.500v.1m5-.1v.1" stroke-width="3.2"/></symbol>
+    <symbol id="i-head" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 19h16l2-12-6 5-4-8-4 8-6-5z"/></symbol>
+    <symbol id="i-blood" viewBox="0 0 24 24"><path d="M12 2Q4 11 4 15a8 7 0 0 0 16 0Q20 11 12 2z"/></symbol>
+    <symbol id="i-germ" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 7V2m0 20v-5M7 12H2m20 0h-5M8.5 8.5 5 5m14 14-3.5-3.500M8.5 15.5 5 19M19 5l-3.5 3.5"/></symbol>
+    <symbol id="i-solo" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21q1-8 8-8t8 8M2 4l3 2m17-2-3 2"/></symbol>
+    <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 8q5-6 10 0t10 0M2 14q5-6 10 0t10 0M2 20q5-6 10 0t10 0"/></symbol>
+    <symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 2v6m0 8v6M2 12h6m8 0h6M5 5l4 4m6 6 4 4M19 5l-4 4m-6 6-4 4"/></symbol>
+    <symbol id="i-aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6l3 2M20 3v5h-5"/></symbol>
+    <symbol id="i-sprint" viewBox="0 0 24 24"><path d="M5 12l7-7 7 7M5 19l7-7 7 7"/></symbol>
+    <symbol id="i-crouch" viewBox="0 0 24 24"><path d="M5 5l7 7 7-7M5 12l7 7 7-7"/></symbol>
+    <symbol id="i-use" viewBox="0 0 24 24"><path d="M12 3v10m-4-4 4 4 4-4M4 15v5h16v-5"/></symbol>
+    <symbol id="gun0" viewBox="0 0 96 32"><path d="M2 12h12l3-3h40v4h34v4H57l-3 3H44l-3 9h-8l2-9h-6l-4 4H2z"/></symbol>
+    <symbol id="gun1" viewBox="0 0 96 32"><path d="M6 10h44v4h22v4H50v2h-6l2 10h-8l-2-10H24l-3 9h-8l3-9H6z"/></symbol>
+    <symbol id="gun2" viewBox="0 0 96 32"><path d="M2 14l16-5h74v4H62v6H40v-3H24l-14 8H2z"/></symbol>
+    <symbol id="gun3" viewBox="0 0 96 32"><path d="M2 13h16l4-3h10V5h22v4H44v1h16v2h34v3H60l-4 3H38l-3 8h-7l2-8h-8L8 23H2z"/></symbol>
+    <symbol id="gun4" viewBox="0 0 96 32"><path d="M4 11h24a9 9 0 0 1 18 0h34V8h8v14h-8v-3H46l-4 3h-8l-3 7h-8l3-10H4z"/></symbol>
+    <symbol id="gun5" viewBox="0 0 96 32"><path d="M4 17h20v-5h5v4l55-7q8 4 8 7-30 8-63 6v4h-5v-4H4z"/></symbol>
+    <symbol id="gun6" viewBox="0 0 96 32"><path d="M4 8h24v3h60v3H28v2h60v3H28v2h60v3H28v3h-5l-3 5h-7l2-5H4z"/></symbol>
+  </svg>
+  <canvas id="scene" tabindex="-1" aria-label="Bloodrush: fight infections inside the body"></canvas>
+  <div id="shade"></div>
+  <header>
+    <div id="brand"><svg viewBox="0 0 100 32"><path d="M0 17H14L18 13L22 17H31L36 22L41 2L47 30L52 17H60Q66 6 72 17H100"/></svg> Heart Siege</div>
+    <div id="tools">
+      <button id="camera" class="icon" aria-label="Switch camera (C)" title="Switch camera (C)"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 7-4v12l-7-4"/></svg></button>
+      <button id="sound" class="icon" aria-label="Sound" aria-pressed="true" title="Sound"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3Z"/><path class="on" d="M16 9q3 3 0 6M19 5q7 7 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg></button>
+      <button id="options" class="icon" aria-label="Graphics and audio settings" title="Graphics and audio settings"><svg viewBox="0 0 24 24"><path d="M3 7h10m5 0h3M3 17h3m5 0h10"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+      <button id="full" class="icon" aria-label="Toggle fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button>
+      <button id="pause" class="icon playing" aria-label="Pause game" title="Pause (Esc)"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></svg></button>
+    </div>
+  </header>
+  <main id="menu">
+    <div class="eyebrow"><i></i> <span id="format">5 vs 5</span> <b>/</b> <span class="organ">Heart</span></div>
+    <h1>Blood<span>rush</span></h1>
+    <p id="brief">Protect the body. Stop the Germs at A or B, or defuse their infection charge.</p>
+    <div id="teams" role="group" aria-label="Choose match">
+      <button id="blood" aria-pressed="true"><svg><use href="#i-blood"/></svg><span>Blood</span> 5v5 · Defend</button>
+      <button id="germs" aria-pressed="false"><svg><use href="#i-germ"/></svg><span>Germs</span> 5v5 · Attack</button>
+      <button id="solo" aria-pressed="false"><svg><use href="#i-solo"/></svg><span>Solo</span> 1v5 · Defend</button>
+      <button id="survival" aria-pressed="false"><svg><use href="#i-waves"/></svg><span>Survive</span> Waves</button>
+    </div>
+    <div id="setup">
+      <label>Arena<select id="arena"><option>Heart</option><option>Lungs</option><option>Brain</option><option>Stomach</option></select></label>
+      <label>Weapon<select id="loadout" aria-describedby="rank"><option>Bio-Rifle</option><option>Plasma SMG</option><option disabled>Hemoglobin Shotgun</option><option disabled>Antibody Sniper</option><option disabled>Acid Launcher</option><option>Pulse Blade</option></select></label>
+      <label>Graphics<select id="graphics"><option value="auto">Auto</option><option value="high">Best graphics</option><option value="low">Best performance</option></select></label>
+    </div>
+    <div id="rank"></div>
+    <div class="actions">
+      <button id="start" class="primary" disabled>Loading…</button>
+      <button id="guide" class="secondary">How to play</button>
+    </div>
+    <output id="error" role="alert"></output>
+  </main>
+  <section id="hud" class="playing" aria-label="Round status">
+    <button id="map" class="plate" title="Open body map (M)" aria-label="Open body and tactical map (M)"><canvas id="radar" width="342" height="306"></canvas><span><span class="organ">Heart</span> <kbd>M</kbd></span></button>
+    <div id="top">
+      <div id="scores">
+        <div id="crew0" class="crew blood" role="img"></div><b id="bs" class="blood"></b>
+        <strong id="clock"></strong>
+        <b id="gs" class="germs"></b><div id="crew1" class="crew germs" role="img"></div>
+      </div>
+      <div id="round"></div>
+      <div id="objective"></div>
+    </div>
+    <div id="feed"></div>
+    <div id="marks"></div>
+    <div id="reticle"></div><div id="hit"></div><div id="damage"></div>
+    <div id="confirm" role="status"></div>
+    <div id="medal" role="status"></div>
+    <div id="support">
+      <button id="streak" aria-label="Deploy killstreak" class="skill" disabled><span class="cell"><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-eye"/></svg><b></b><kbd>G</kbd></span><strong>Radar</strong><small></small></button>
+      <div id="rewards" role="group" aria-label="Deploy support">
+        <button class="skill" disabled><span class="cell"><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-scan"/></svg><b></b><kbd>1</kbd></span><strong>Scan</strong><small></small></button>
+        <button class="skill" disabled><span class="cell"><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-cells"/></svg><b></b><kbd>2</kbd></span><strong>WBC pair</strong><small></small></button>
+        <button class="skill" disabled><span class="cell"><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-shield"/></svg><b></b><kbd>3</kbd></span><strong>Shield</strong><small></small></button>
+        <button class="skill" disabled><span class="cell"><svg class="hex"><use href="#hex"/><use class="ring" href="#hex"/></svg><svg class="glyph"><use href="#i-bolt"/></svg><b></b><kbd>4</kbd></span><strong>Overdrive</strong><small></small></button>
+      </div>
+    </div>
+    <div id="result" hidden><strong id="outcome"></strong><span id="why"></span><b id="prize"></b></div>
+    <div id="callout"><span id="hint" role="status"></span><progress id="work" aria-label="Charge interaction" hidden max="1"></progress></div>
+    <div id="vitals" class="plate"><svg class="emblem"><use href="#i-blood"/></svg><span id="role"></span><strong id="health"></strong><div id="bar"><i></i><i></i></div></div>
+    <div id="weapon" class="plate"><span id="gunState">Bio-rifle</span><svg id="gun"><use href="#gun0"/></svg><div><strong id="ammo"></strong><b id="capacity"></b></div><div id="mag"><i></i></div></div>
+    <div id="stick"><i></i></div>
+    <div id="touch">
+      <button id="sprint"><svg><use href="#i-sprint"/></svg>Sprint</button>
+      <button id="use"><svg><use href="#i-use"/></svg>Use</button>
+      <button id="reload"><svg><use href="#i-reload"/></svg>Reload</button>
+      <button id="aim"><svg><use href="#i-aim"/></svg>Aim</button>
+      <button id="crouch"><svg><use href="#i-crouch"/></svg>Crouch</button>
+      <button id="fire"><svg><use href="#i-fire"/></svg>Fire</button>
+    </div>
+  </section>
+  <footer><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>X</kbd> Crouch / Slide</span><span><kbd>R</kbd> Reload</span><span><kbd>E</kbd> Plant / Defuse</span><span><kbd>Q</kbd> Support</span><span><kbd>G</kbd> Streak</span><span><kbd>C</kbd> Camera</span></footer>
+  <div id="fps" hidden></div>
+  <dialog aria-labelledby="heading">
+    <button class="icon" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+    <div class="eyebrow"><i></i> Bloodrush</div><h2 id="heading"></h2>
+    <div id="instructions">
+      <p><strong>Blood · Defend.</strong> Stop the Germs for 90 seconds. If they plant, hold E at the site for 4 seconds to defuse, even if all the Germs are dead.</p>
+      <p><strong>Germs · Attack.</strong> Hold E for 2.5 seconds at A or B to plant an infection charge. Protect it for 30 seconds.</p>
+      <p>Eliminate the other squad or win the objective. One life per round. First to three wins.</p>
+      <p><strong>Teams.</strong> Play 5v5 on either side or defend alone as Blood in 1v5. Germ players control the Runner.</p>
+      <p><strong>Survival.</strong> Clear endless waves alone. Health refills between waves, and a giant Apex arrives every fifth.</p>
+      <h3>Killstreaks</h3>
+      <p>Kills without dying: 2 reveal enemies, 3 bank a turret, 4 an airstrike on the nearest enemy, 5 Juggernaut armor and a minigun. Then it repeats. Press G to deploy the best one you have. Dying resets the streak, not banked rewards.</p>
+      <h3>Weapons and rank</h3>
+      <p>Earn 25 XP per kill, 50 per round or wave won and 100 for a Siege victory. Shotgun unlocks at 100, Sniper at 250, Acid Launcher at 450. Progress saves in this browser. Hit the upper part of an enemy for a headshot.</p>
+      <h3>Arena hazards</h3>
+      <p>Amber lanes are about to turn dangerous. Lungs push you, Brain shocks you and Stomach burns you. Heart is safe.</p>
+      <h3>Virus field guide</h3>
+      <dl id="viruses">
+        <dt>Runner · Easy</dt><dd>Fragile, fast close-range attacker</dd>
+        <dt>Spitter · Medium</dt><dd>Accurate bursts from a distance</dd>
+        <dt>Stalker · Hard</dt><dd>Flanks through the outer lanes</dd>
+        <dt>Brute · Hard</dt><dd>Slow, armored, heavy shots</dd>
+        <dt>Apex · Elite</dt><dd>Quick reactions and sustained pursuit</dd>
+      </dl>
+      <h3>Support</h3>
+      <p>Use 1–4 or tap a ready reward. Q deploys the highest ready tier. Your weapon hits and unused rewards carry across rounds. The cycle repeats every 16 hits.</p>
+      <p>4 hits: scan for 6 seconds. 8: send two WBCs or spores for 14 seconds. 12: absorb 60 damage. 16: fire faster and reload twice as fast for 10 seconds.</p>
+      <p>Move with WASD, sprint with Shift. Hold X to crouch, or press it while sprinting to slide. Click the arena to capture the mouse. Left-click to fire, right-click to aim, R to reload. Arrow keys also turn, F fires. C changes camera. M opens the map. Esc pauses and releases the mouse.</p>
+      <p>On touch, drag left to move and right to look. Hold Use at a site. Tap Aim or Sprint to toggle.</p>
+    </div>
+    <div id="settings">
+      <label>Music<input type="checkbox" id="music" checked></label>
+      <label>Sound effects<input type="checkbox" id="effects" checked></label>
+      <label>Graphics<select id="quality"><option value="auto">Auto · fits your screen</option><option value="high">Best graphics</option><option value="low">Best performance</option></select></label>
+      <label>Motion blur<input type="checkbox" id="blur" checked></label>
+      <label>Show frame rate<input type="checkbox" id="showfps"></label>
+    </div>
+    <div id="routeMap" hidden>
+      <svg viewBox="20 0 220 490" aria-hidden="true">
+        <g id="anatomy" stroke-width="1.6">
+          <defs>
+            <path id="half" d="M130 7C108 7 100 20 103 40Q98 38 103 52L107 55Q110 63 115 67L114 80Q108 86 82 92Q63 96 63 121L56 173Q46 191 42 224L39 237Q27 247 27 261Q30 265 35 251L33 275Q35 285 42 279Q54 267 54 242L74 188L86 150Q97 181 94 200Q83 238 84 268L93 341Q87 364 95 399L104 450L99 468Q89 481 103 482L119 479Q125 475 121 455L119 402L122 347L130 274"/>
+            <g id="vessels" stroke="#ffaeb2" opacity=".4" stroke-width="2">
+              <path d="M130 143Q116 113 117 93L118 61M117 94Q78 97 75 119L64 180L46 238M130 171L130 235L101 271L107 348L111 453M75 119L79 138L68 174M102 270L94 285M107 346Q95 364 106 399M121 239L97 248"/>
+              <path d="M130 170L114 186L105 187M130 202L119 214L106 214M111 305L119 324M63 183L52 203L48 224"/>
+            </g>
+          </defs>
+          <g fill="#996679" fill-opacity=".38" stroke="#ffe5eb" stroke-opacity=".65">
+            <use href="#half"/><use href="#half" transform="translate(260 0) scale(-1 1)"/>
+          </g>
+          <use href="#vessels"/><use href="#vessels" transform="translate(260 0) scale(-1 1)"/>
+          <g fill="#ce525d" stroke="#ffadb2">
+            <path d="M120 109Q116 92 101 110Q86 128 91 155Q95 164 115 150Q124 144 120 109Z"/>
+            <path d="M140 109Q144 92 159 110Q174 128 169 155Q165 164 145 150Q136 144 140 109Z"/>
+            <path d="M130 81V116L108 132M130 116L151 132" stroke-width="4" fill="none"/>
+            <path d="M122 143Q121 131 132 136Q148 124 150 145Q151 158 142 166Q122 157 122 143Z" fill="#fd243e"/>
+          </g>
+          <path d="M112 43Q103 39 110 27Q109 16 123 16Q130 10 137 16Q149 14 151 27Q157 36 147 43Q138 50 130 43Q119 49 112 43Z" fill="#2db4ca" stroke="#94f7ff"/>
+          <path d="M130 16V42M118 21L124 26L118 34L124 40M141 21L136 27L143 36" stroke="#086478"/>
+          <g id="here" transform="translate(137 151)">
+            <circle r="12" fill="#ffce55" opacity=".35" stroke="#ffe9a9"/>
+            <circle r="6.5" fill="#ffdc71" stroke="#320d17" stroke-width="2.5"/>
+          </g>
+        </g>
+      </svg>
+      <div><div class="eyebrow organ">Heart</div><canvas id="largeRadar" width="532" height="476"></canvas>
+        <p>White arrow: your view<br><span class="blood">Red: Blood</span> · <span class="germs">Green: Germs</span></p>
+        <p id="mapGoal"></p></div>
+    </div>
+    <div id="report"></div>
+    <div class="actions"><button class="primary" id="continue"></button><button class="secondary" id="quit">Main menu</button></div>
+  </dialog>
+  <script type="module" src="game.js"></script>
+</body>
+</html>

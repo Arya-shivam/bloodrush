@@ -1,0 +1,8 @@
+Package {
+    name: "bloodrush"
+    src: "."
+    entry: "rush.rush_reset"
+    deps: []
+    caps: []
+    ffi: Ffi { symbols: ["rush_reset", "rush_step", "rush_power", "rush_streak"] }
+}
